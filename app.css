@@ -98,3 +98,4 @@ fieldset{border:0;padding:0;margin:8px 0 20px}legend{font-weight:600;padding:0;m
 }
 @media (prefers-contrast:more){:root{--dim:var(--fg);--line:#79848c}}
 @media (prefers-reduced-motion:reduce){button,.strip i{transition:none}button:active{transform:none}}
+#modeHint{margin:16px 0 0}

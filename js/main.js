@@ -1,4 +1,5 @@
 import { MODES, SCALE, asLowA, centsBetween } from './engine/scale.js';
+import { AUTO } from './engine/tuner.js';
 import { Microphone } from './audio/microphone.js';
 import { toWav } from './audio/wav.js';
 import { createScreen, put, signed, centWord } from './ui/screen.js';
@@ -22,7 +23,9 @@ const LOW_A_FAILED = {
 
 /* ---------- State ---------- */
 const chanters = ['pipe', 'practice'];
-let mode = load('mode', (v) => v in MODES, 'pipe');
+const CHOICES = { [AUTO]: 'Automatic', ...Object.fromEntries(Object.entries(MODES).map(([id, { label }]) => [id, label])) };
+let mode = load('listenFor', (v) => Object.hasOwn(CHOICES, v), AUTO);
+let instrument = mode === AUTO ? 'pipe' : mode; // what is on screen; in automatic, the last one heard
 let tolerance = load('tolerance', (v) => TOLERANCES.includes(v), 5);
 let light = load('light', (v) => typeof v === 'boolean', false);
 const lowA = {}, last = {};      // by chanter; `last` holds cents for each note
@@ -41,9 +44,9 @@ let hardware = null;             // what the phone applied
 let recording = false;
 let status = 'quiet', liveAt = -1, calibrating = null, wake = null;
 
-const drone = () => Boolean(MODES[mode].drone);
+const drone = () => Boolean(MODES[instrument].drone);
 /** Drones are tuned to the pipe chanter's low A. */
-const chanter = () => (drone() ? 'pipe' : mode);
+const chanter = () => (drone() ? 'pipe' : instrument);
 const config = () => ({ mode, lowA: lowA[chanter()], pinned });
 const now = () => performance.now() / 1000;
 const noteName = (id) => SCALE.find((s) => s.id === id).name;
@@ -112,6 +115,7 @@ function showReading(reading) {
   screen.level(reading.levelDb, reading.status);
   status = reading.status;
   if (!reading.live || locked) return;
+  instrument = reading.instrument;
   if (pinned && reading.noteId !== pinned) return;
   const t = now();
   screen.update(reading, t);
@@ -127,7 +131,7 @@ function statusText() {
   if (status === 'overload') return 'OVERLOAD: move the phone away';
   if (status === 'quiet') return 'Too quiet to read';
   if (status === 'unclear') return 'No clear note';
-  if (status === 'out-of-range') return pinned ? `Waiting for ${noteName(pinned)}` : `Not a ${MODES[mode].label.toLowerCase()}`;
+  if (status === 'out-of-range') return pinned ? `Waiting for ${noteName(pinned)}` : mode === AUTO ? 'Not a chanter or drone' : `Not a ${MODES[mode].label.toLowerCase()}`;
   return '';
 }
 
@@ -154,9 +158,9 @@ function showMessage() {
   const lines = [];
   if (message) lines.push(message);
   else if (busy && !listening) lines.push('Starting the microphone');
-  else if (!listening) lines.push('Press Start, then play a note', 'Sound never leaves this phone.');
+  else if (!listening) lines.push('Press Start, then play', 'Sound never leaves this phone.');
   else if (!screen.reading) {
-    lines.push(pinned ? `Play ${noteName(pinned)}` : drone() ? `Sound your ${MODES[mode].label.toLowerCase()}` : 'Play a note');
+    lines.push(pinned ? `Play ${noteName(pinned)}` : mode === AUTO ? 'Play the chanter or one drone' : drone() ? `Sound your ${MODES[mode].label.toLowerCase()}` : 'Play a note');
     if (status !== 'quiet' && status !== 'ok') lines.push(statusText());
     const warning = processingWarning();
     if (warning) lines.push(warning);
@@ -171,7 +175,7 @@ function showMessage() {
 /** Everything that changes only when the player or the phone does something. */
 function showState() {
   const ready = listening && !message;
-  $('mode').firstChild.textContent = MODES[mode].label;
+  $('mode').firstChild.textContent = CHOICES[mode];
   $('lowA').lastChild.textContent = lowA[chanter()].toFixed(1);
   $('main').classList.toggle('idle', !ready);
   $('main').classList.toggle('locked', locked);
@@ -203,8 +207,9 @@ function processingWarning() {
 function setMode(id) {
   if (id === mode) return;
   mode = id;
+  instrument = id === AUTO ? 'pipe' : id;
   pinned = null;
-  save('mode', mode);
+  save('listenFor', mode);
   forgetReading();
   mic.configure(config());
   showState();
@@ -290,10 +295,11 @@ const choices = (name, items, chosen) => `<div class="seg" role="radiogroup" ari
   items.map(([value, text]) => `<button role="radio" aria-checked="${value === chosen}" data-${name === 'Screen' ? 'light' : 'tolerance'}="${value}">${text}</button>`).join('')}</div>`;
 
 const VIEWS = {
-  mode: ['What are you tuning?', () => Object.entries(MODES).map(([id, { label }]) =>
-    `<button class="item" role="radio" aria-checked="${id === mode}" data-mode="${id}">${label}<small>${id === mode ? 'Selected' : ''}</small></button>`).join('')],
+  mode: ['What are you tuning?', () => Object.entries(CHOICES).map(([id, label]) =>
+    `<button class="item" role="radio" aria-checked="${id === mode}" data-mode="${id}">${label}<small>${id === AUTO ? 'Chanter and drones' : ''}${id === mode ? `${id === AUTO ? ', selected' : 'Selected'}` : ''}</small></button>`).join('')
+    + '<p class="p" id="modeHint">Automatic can\u2019t include the practice chanter, because its low A is the same pitch as a tenor drone.</p>'],
 
-  lowA: ['Low A', () => `<p class="p">${drone() ? 'Drones are tuned to the pipe chanter\u2019s low A.' : MODES[mode].label}</p>
+  lowA: ['Low A', () => `<p class="p">${drone() ? 'Drones are tuned to the pipe chanter\u2019s low A.' : MODES[instrument].label}</p>
     <div class="step"><button data-step="-0.1" aria-label="Lower by 0.1 hertz">\u2212</button><input class="num" id="aOut" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Low A in hertz"><button data-step="0.1" aria-label="Raise by 0.1 hertz">+</button></div>
     <div class="seg quick" role="radiogroup" aria-label="Quick pitches">${QUICK_PITCHES.map((x) => `<button data-hz="${x}" role="radio">${x}</button>`).join('')}</div>
     <p class="p" id="aHint" role="status"></p><button class="wide listen" id="listen" data-listen><i></i><span></span></button>`, showLowA],
@@ -356,6 +362,7 @@ $('body').onclick = (e) => {
   else if ('listen' in d) toggleCalibration();
   else if (d.pin) {
     pinned = pinned === d.pin ? null : d.pin;
+    if (pinned && mode === AUTO) instrument = 'pipe';
     forgetReading();
     mic.configure(config());
     render(`[data-pin="${d.pin}"]`);

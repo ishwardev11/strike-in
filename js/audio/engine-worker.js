@@ -1,6 +1,6 @@
 // Runs the pitch engine away from the screen. Audio stays in this worker,
 // except for a test recording the user asks to save on the phone.
-import { TunerEngine } from '../engine/engine.js';
+import { Tuner } from '../engine/tuner.js';
 
 let engine = null;
 let recording = null;
@@ -19,7 +19,7 @@ function onAudio({ data: samples }) {
 
 onmessage = ({ data }) => {
   if (data.type === 'start') {
-    engine = new TunerEngine(data.config);
+    engine = new Tuner(data.config);
     data.port.onmessage = onAudio;
   } else if (data.type === 'configure') {
     engine?.configure(data.config);

@@ -22,3 +22,6 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
   and the position of the line say the same without colour.
 - "Set from my low A" takes the median of 3 seconds and refuses a spread above 15 cents.
 - The microphone is switched off while the app is out of sight and restarts on return.
+- Automatic recognises the pipe chanter, tenor or bass by pitch. The practice chanter is chosen
+  by hand, because its low A is a tenor's pitch. A tenor must sound for 0.4 s to take over, since
+  quick ornaments between low A and E blend into its pitch.
