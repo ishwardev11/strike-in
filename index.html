@@ -13,14 +13,17 @@
 <body>
 <main id="main" class="idle blank">
  <header><button id="mode" aria-haspopup="dialog"><span></span><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><span class="mic" id="mic" role="img" aria-label="Microphone level"><i></i><i></i><i></i><i></i><i></i></span><button id="lowA" class="num" aria-haspopup="dialog"><span>Low A</span><b></b></button></header>
- <div id="note" class="note idle">Strike In</div>
- <div class="freq num"><span><b id="hz"></b> Hz</span></div>
- <section id="panel" class="panel" aria-label="Pitch line"><div class="fill"></div><canvas id="cv"></canvas>
-  <div class="row t"><span id="word"></span><span class="num"><b id="cents"></b><small> cents</small></span></div>
-  <div class="row b hint"><b id="advice"></b><span id="steady"></span></div>
+ <svg id="dial" class="dial" viewBox="0 72 227 224" aria-hidden="true">
+  <path id="track" class="track"/><path id="zone" class="zone"/><circle id="bead" cx="113.5" cy="90" r="15"/>
+  <text id="note"></text><text id="hz" class="num" x="103" y="290"></text><text id="unit" x="227" y="290">Hz</text>
+ </svg>
+ <section id="panel" class="panel" aria-label="Tuning"><div class="fill"></div>
+  <div class="reading"><span id="word"></span><span class="num"><b id="cents"></b><small> cents</small></span></div>
+  <div class="info"><b id="advice"></b><span id="steady"></span></div>
+  <div class="line"><canvas id="cv"></canvas></div>
   <div class="message" id="message" role="status"></div></section>
- <button id="strip" class="strip" aria-label="All notes" aria-haspopup="dialog"><svg viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--ivory)" d="M0 1h7v34H0z"/><path fill="var(--wood)" d="M9 3C15 3 17 7 24 7L360 11v14L24 29C17 29 15 33 9 33z"/></svg></button>
- <div class="slide" aria-hidden="true"><svg viewBox="0 0 328 104"><path fill="var(--wood)" d="M0 36h112v32H0z"/><path fill="var(--ivory)" d="M112 32h10v40h-10z"/><path fill="var(--dim)" d="M122 43h100v18H122z"/><g id="tube"><path fill="var(--ivory)" d="M190 32h10v40h-10z"/><path fill="var(--wood)" d="M200 36h66l14-8h8v48h-8l-14-8h-66z"/><path fill="var(--ivory)" d="M288 26h8v52h-8z"/></g><g fill="none" stroke="var(--fg)" stroke-width="4"><path class="arrow" id="shorter" d="M252 92h-60m12-9l-12 9 12 9"/><path class="arrow" id="longer" d="M192 92h60m-12-9l12 9-12 9"/></g></svg></div>
+ <button id="strip" class="strip" aria-label="All notes" aria-haspopup="dialog"><svg viewBox="0 0 64 512" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--wood)" d="M22 5h20l5 471c0 10 11 14 11 26H6c0-12 11-16 11-26z"/><rect fill="var(--ivory)" x="18" width="28" height="10" rx="2"/><rect fill="var(--ivory)" y="500" width="64" height="12" rx="3"/></svg></button>
+ <div class="slide" aria-hidden="true"><svg viewBox="0 0 122 520"><path fill="var(--dim)" d="M52 200h20v170H52z"/><g id="tube"><path fill="var(--wood)" d="M36 28h52v18L76 60v150H48V60L36 46z"/><rect fill="var(--ivory)" x="32" y="16" width="60" height="12" rx="3"/><rect fill="var(--ivory)" x="42" y="210" width="40" height="12" rx="2"/></g><path fill="var(--wood)" d="M44 332h36l4 160H40z"/><rect fill="var(--ivory)" x="40" y="322" width="44" height="12" rx="2"/><rect fill="var(--ivory)" x="34" y="490" width="56" height="12" rx="3"/><g fill="none" stroke="var(--fg)" stroke-width="4"><path class="arrow" id="shorter" d="M106 228v78m-10-13l10 13 10-13"/><path class="arrow" id="longer" d="M106 306v-78m-10 13l10-13 10 13"/></g></svg></div>
  <div class="btns"><button id="lock" class="btn main"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.500 9h13v9h-13z" fill="currentColor"/></svg><span>Start</span></button><button id="settings" class="btn" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 6h18M1 14h18" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="6" r="3.500" fill="currentColor"/><circle cx="6" cy="14" r="3.500" fill="currentColor"/></svg>Settings</button></div>
 </main>
 <div id="scrim" class="scrim"></div>

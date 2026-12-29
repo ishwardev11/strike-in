@@ -1,4 +1,4 @@
-// The main screen: note, number, pitch panel, chanter strip and drone slide.
+// The main screen: note, number, dial, pitch panel, chanter and drone slide.
 
 import { SCALE, asLowA } from '../engine/scale.js';
 import { createPitchLine } from './pitch-line.js';
@@ -7,9 +7,18 @@ const $ = (id) => document.getElementById(id);
 const SMOOTH_SEC = 0.1;
 // Panel colour by cents outside the in-tune zone. Colour is used only for tuning.
 const HEAT = {
-  dark: [[0, 28, 92, 50], [3, 122, 92, 8], [6, 152, 68, 10], [10, 156, 26, 36]],
-  light: [[0, 200, 238, 196], [3, 252, 228, 130], [6, 253, 196, 128], [10, 250, 164, 158]],
+  dark: [[0, 28, 92, 50], [1.5, 122, 92, 8], [3, 168, 84, 10], [7, 156, 26, 36], [10, 156, 26, 36]],
+  light: [[0, 200, 238, 196], [1.5, 252, 228, 130], [3, 253, 196, 128], [7, 250, 164, 158], [10, 250, 164, 158]],
+  bead: [[0, 160, 200, 80], [1.5, 226, 180, 50], [3, 232, 138, 42], [7, 229, 72, 77], [10, 229, 72, 77]],
 };
+
+// Dial: straight up is in tune, and each end is this many cents out.
+const DIAL = { x: 113.5, y: 196, r: 106, cents: 30, degrees: 82 };
+const angle = (cents) => Math.max(-1, Math.min(1, cents / DIAL.cents)) * DIAL.degrees;
+function arc(from, to) {
+  const at = (c) => { const a = (angle(c) - 90) * Math.PI / 180; return `${DIAL.x + DIAL.r * Math.cos(a)} ${DIAL.y + DIAL.r * Math.sin(a)}`; };
+  return `M${at(from)}A${DIAL.r} ${DIAL.r} 0 0 1 ${at(to)}`;
+}
 
 export const signed = (v) => { const r = Math.round(v); return r > 0 ? `+${r}` : r < 0 ? `\u2212${-r}` : '0'; };
 export const centWord = (v) => (Math.abs(Math.round(v)) === 1 ? 'cent' : 'cents');
@@ -22,39 +31,53 @@ export function createScreen() {
   const bars = [...$('mic').children];
   const cells = SCALE.map(({ name }) => {
     const cell = document.createElement('span');
-    cell.append(name.replace('Low ', 'L').replace('High ', 'H'), document.createElement('i'), document.createElement('em'));
+    const label = document.createElement('b');
+    label.textContent = name.replace('Low ', 'L').replace('High ', 'H');
+    cell.append(label, document.createElement('i'), document.createElement('em'));
     cell.lastChild.className = 'num';
-    $('strip').append(cell);
     return cell;
   });
+  $('strip').append(...cells.toReversed()); // high A at the top, as the chanter is held
+  $('track').setAttribute('d', arc(-DIAL.cents, DIAL.cents));
   let shown = null;    // { noteId, cents, number, steady } being displayed
-  let lastAt = 0, heat = 10, named = '';
+  let lastAt = 0, heat = 10, named = '', zoned = null;
 
   const isLight = () => document.documentElement.classList.contains('light');
+
+  function text(words, className, x, y, size) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    el.textContent = words;
+    for (const [k, v] of Object.entries({ class: className, x, y, 'font-size': size })) el.setAttribute(k, v);
+    return el;
+  }
 
   function name(noteId, drone) {
     if (named === noteId) return;
     named = noteId;
-    const el = $('note');
-    el.className = drone ? 'note drone' : 'note';
-    const words = drone ? [noteId === 'tenor' ? 'Tenor' : 'Bass'] : SCALE.find((s) => s.id === noteId).name.split(' ');
-    el.textContent = words.at(-1);
-    if (words.length > 1) {
-      const small = document.createElement('small');
-      small.textContent = words[0];
-      el.prepend(small);
+    if (!noteId) $('note').replaceChildren(text('Strike In', '', DIAL.x, 212, 54));
+    else if (drone) $('note').replaceChildren(text(noteId === 'tenor' ? 'Tenor' : 'Bass', '', DIAL.x, 206, 82));
+    else {
+      const words = SCALE.find((n) => n.id === noteId).name.split(' ');
+      const letter = text(words.at(-1), '', DIAL.x + (words.length > 1 ? 22 : 0), 213, 134);
+      $('note').replaceChildren(...(words.length > 1 ? [text(words[0], 'pre', DIAL.x - 20, 148, 30)] : []), letter);
     }
   }
 
-  function colour(tolerance) {
+  function colour(tolerance, tuned) {
     heat += (Math.max(0, Math.abs(shown.cents) - tolerance) - heat) * 0.22;
-    const stops = HEAT[isLight() ? 'light' : 'dark'], h = Math.min(10, heat);
-    let i = 1;
-    while (stops[i][0] < h) i++;
-    const [a, b] = [stops[i - 1], stops[i]], mix = (h - a[0]) / (b[0] - a[0]);
-    const css = `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * mix)).join(',')})`;
+    const mix = (stops) => {
+      const h = Math.min(10, heat);
+      let i = 1;
+      while (stops[i][0] < h) i++;
+      const [a, b] = [stops[i - 1], stops[i]], share = (h - a[0]) / (b[0] - a[0]);
+      return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * share)).join(',')})`;
+    };
+    const css = mix(HEAT[isLight() ? 'light' : 'dark']);
     if (css !== colour.last) $('panel').style.background = colour.last = css;
+    $('bead').style.fill = tuned ? 'var(--tuned)' : mix(HEAT.bead);
   }
+
+  name(null);
 
   return {
     line,
@@ -82,10 +105,8 @@ export function createScreen() {
     },
 
     clear() {
-      shown = null; named = '';
-      line.clear();
-      $('note').className = 'note idle';
-      $('note').textContent = 'Strike In';
+      shown = null; line.clear();
+      name(null);
       $('panel').classList.remove('tuned');
       $('panel').style.background = colour.last = '';
     },
@@ -101,12 +122,14 @@ export function createScreen() {
         if (cell.className !== cls) cell.className = cls;
         put(cell.lastChild, v === null ? '' : signed(v));
       });
+      if (zoned !== tolerance) $('zone').setAttribute('d', arc(-(zoned = tolerance), tolerance));
       if (!shown) return;
 
+      $('bead').setAttribute('transform', `rotate(${angle(shown.cents).toFixed(2)} ${DIAL.x} ${DIAL.y})`);
       name(shown.noteId, drone);
       const tuned = Math.abs(shown.number) <= tolerance, flat = !tuned && shown.number < 0;
       flag($('panel'), 'tuned', tuned);
-      colour(tolerance);
+      colour(tolerance, tuned);
       put($('word'), tuned ? 'IN TUNE' : flat ? 'FLAT' : 'SHARP');
       put($('cents'), signed(shown.number));
       put($('hz'), asLowA(shown.cents, lowA).toFixed(1));
@@ -116,11 +139,11 @@ export function createScreen() {
       const steady = held || shown.steady == null ? null : Math.max(1, Math.round(shown.steady));
       put($('steady'), steady === null ? '' : `Steady to ${steady} ${centWord(steady)}`);
       if (drone) {
-        $('tube').style.transform = `translateX(${Math.round(Math.max(-24, Math.min(24, -shown.cents * 1.7)))}px)`;
+        $('tube').style.transform = `translateY(${Math.round(Math.max(-16, Math.min(24, shown.cents * 1.2)))}px)`;
         flag($('shorter'), 'show', flat);
         flag($('longer'), 'show', !tuned && !flat);
       }
-      line.draw(now, { cents: shown.cents, tuned, tolerance, lowA });
+      line.draw(now, { cents: shown.cents, tuned, tolerance });
     },
 
     level(db, status) {

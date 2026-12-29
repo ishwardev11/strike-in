@@ -1,11 +1,8 @@
 // The last ten seconds of pitch, drawn around the target line.
 
-import { asLowA } from '../engine/scale.js';
-
 const SECONDS = 10;
-const RANGE = 20;      // cents marked above and below
 const LIMIT = 24;      // the line stops here when it is further out
-const LEFT = 54, RIGHT = 26;
+const LEFT = 14, RIGHT = 24;
 
 export function createPitchLine(canvas) {
   const g = canvas.getContext('2d');
@@ -26,66 +23,33 @@ export function createPitchLine(canvas) {
   }).observe(canvas);
 
   let last = null;
-  function draw(now, { cents, tuned, tolerance, lowA }) {
-    last = [now, { cents, tuned, tolerance, lowA }];
+  function draw(now, { cents, tuned, tolerance }) {
+    last = [now, { cents, tuned, tolerance }];
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const middle = h / 2, right = w - RIGHT, ink = tuned ? css.on : css.fg;
     const unit = h / (2 * LIMIT + 2);
     const Y = (c) => middle - Math.max(-LIMIT, Math.min(LIMIT, c)) * unit;
     const X = (t) => right - (now - t) / SECONDS * (right - LEFT);
-    const marks = [RANGE, 0, -RANGE];
-    const lines = (from, heights) => {
-      g.beginPath();
-      for (const at of heights) { g.moveTo(from, at); g.lineTo(w, at); }
-      g.stroke();
-    };
     g.clearRect(0, 0, w, h);
 
     // In-tune zone
     g.fillStyle = tuned ? css.on : css.zone;
-    g.strokeStyle = ink;
-    g.globalAlpha = tuned ? 0.1 : 0.35;
+    g.globalAlpha = tuned ? 0.2 : 0.28;
     g.fillRect(0, middle - tolerance * unit, w, 2 * tolerance * unit);
-    g.globalAlpha = tuned ? 0.5 : 1;
-    g.lineWidth = 2;
-    lines(0, [middle - tolerance * unit, middle + tolerance * unit]);
-
-    // Scale, as numbers read against low A
-    g.globalAlpha = 0.5;
-    g.lineWidth = 1.5;
-    g.beginPath();
-    for (let c = -RANGE; c <= RANGE; c += 2.5) {
-      const length = c % 10 ? 6 : c % 20 ? 10 : 0;
-      if (length) { g.moveTo(LEFT - length, Y(c)); g.lineTo(LEFT, Y(c)); }
-    }
-    g.stroke();
     g.globalAlpha = 1;
-    g.fillStyle = ink;
-    g.font = '600 16px "Barlow Condensed", "Roboto Condensed", sans-serif';
-    g.textBaseline = 'middle';
-    for (const c of marks) g.fillText(asLowA(c, lowA).toFixed(1), 8, Y(c));
-    g.globalAlpha = 0.35;
-    g.lineWidth = 1;
-    lines(LEFT, marks.map(Y));
+    g.fillStyle = g.strokeStyle = ink;
 
-    // One segment per held note, shaded back to the target
+    // One segment per held note
     while (points.length && points[0][0] < now - SECONDS - 0.2) points.shift();
     g.save();
     g.beginPath();
     g.rect(LEFT, 0, w, h);
     g.clip();
-    g.lineWidth = 4;
+    g.lineWidth = 3.5;
     g.lineJoin = 'round';
     let run = [];
     const finish = () => {
       if (run.length > 1) {
-        g.globalAlpha = 0.16;
-        g.beginPath();
-        g.moveTo(run[0][0], middle);
-        for (const [x, y] of run) g.lineTo(x, y);
-        g.lineTo(run.at(-1)[0], middle);
-        g.fill();
-        g.globalAlpha = 1;
         g.beginPath();
         run.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
         g.stroke();
