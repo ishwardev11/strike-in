@@ -5,7 +5,9 @@
 // the mode really sounds: the practice chanter and tenor are one octave down.
 
 export const MODES = {
-  pipe:     { label: 'Pipe chanter',     windowSec: 0.043, hopSec: 0.02, refDivisor: 1, lowA: { min: 465, max: 490, default: 480 } },
+  // `voiceHz` turns down everything lower before the pitch is found. The chanter is rich
+  // in high harmonics and the drones are not, so it is heard with all three drones going.
+  pipe:     { label: 'Pipe chanter',     voiceHz: 1000, windowSec: 0.043, hopSec: 0.02, refDivisor: 1, lowA: { min: 465, max: 490, default: 480 } },
   practice: { label: 'Practice chanter', windowSec: 0.064, hopSec: 0.02, refDivisor: 2, lowA: { min: 465, max: 490, default: 480 } },
   // Drone targets come from the pipe chanter's low A.
   tenor:    { label: 'Tenor drone',      windowSec: 0.085, hopSec: 0.02, refDivisor: 2, drone: true },

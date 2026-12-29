@@ -8,7 +8,7 @@ const GRACE_SEC = 0.05;
 const STEADY_CENTS = 35;
 // A sudden jump in clarity means two sounds are blended in one frame. High G on
 // low G is nearly an octave, so the pitch alone moves only a few cents.
-const STEADY_CLARITY = 0.05;
+const STEADY_CLARITY = 0.08;
 const MEDIAN_FRAMES = 7;
 const SETTLED_FRAMES = 3; // the newest frames, clear of whatever sounded before
 

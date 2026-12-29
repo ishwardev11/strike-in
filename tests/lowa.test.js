@@ -81,16 +81,24 @@ test('practice chanter and drone modes learn from the right chanter', () => {
 });
 
 test('normal blowing is accepted and its middle value used', () => {
-  const result = calibrate(wobble({ hz: 480, sampleRate, seconds: 4, centsAt: (t) => 4 * Math.sin(2 * Math.PI * 0.8 * t) }));
+  const result = calibrate(wobble({ hz: 480, sampleRate, seconds: 7, centsAt: (t) => 4 * Math.sin(2 * Math.PI * 0.8 * t) }));
   assert.equal(result.phase, 'done');
   assert.ok(Math.abs(result.hz - 480) < 0.6);
+});
+
+test('the steadiest three seconds are used when the start is unsteady', () => {
+  const audio = wobble({ hz: 480, sampleRate, seconds: 7, centsAt: (t) => (t < 2.5 ? -30 + 12 * t : 0) });
+  const result = calibrate(audio);
+  assert.equal(result.phase, 'done');
+  assert.ok(Math.abs(result.hz - 480) <= 0.1, `learned ${result.hz}`);
+  assert.ok(result.spread <= 6);
 });
 
 test('low A is refused when it should be', () => {
   const quiet = new Float32Array(sampleRate * 13);
   const reason = (audio, config) => { const r = calibrate(audio, config); assert.equal(r.phase, 'failed'); return r.reason; };
-  assert.equal(reason(wobble({ hz: 480, sampleRate, seconds: 4, centsAt: (t) => 15 * Math.sin(2 * Math.PI * t) })), 'unsteady');
-  assert.equal(reason(wobble({ hz: 480, sampleRate, seconds: 4, centsAt: (t) => 10 * t - 20 })), 'unsteady');
+  assert.equal(reason(wobble({ hz: 480, sampleRate, seconds: 7, centsAt: (t) => 15 * Math.sin(2 * Math.PI * t) })), 'unsteady');
+  assert.equal(reason(wobble({ hz: 480, sampleRate, seconds: 7, centsAt: (t) => 10 * t - 35 })), 'unsteady');
   assert.equal(reason(join(tone({ hz: 480, sampleRate, seconds: 1.5 }), quiet)), 'stopped');
   assert.equal(reason(quiet), 'nothing');
   assert.equal(reason(whiteNoise({ sampleRate, seconds: 13 })), 'nothing');

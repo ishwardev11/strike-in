@@ -228,7 +228,7 @@ function setLowA(value) {
   last[id] = last[id].map((c) => (c === null ? null : c + by));
   screen.shift(by);
   mic.configure(config());
-  lowAHint = null;
+  lowAHint = learned = null;
   showLowA();
   showState();
 }
@@ -240,10 +240,10 @@ function setTheme() {
 }
 
 /* ---------- Learning low A ---------- */
-let lowAHint = null;
+let lowAHint = null, learned = null; // learned: a low A waiting for the player's yes
 async function toggleCalibration() {
   if (calibrating) { endCalibration(null); return; }
-  lowAHint = null;
+  lowAHint = learned = null;
   calibrating = { phase: 'waiting', progress: 0 };
   showLowA();
   if (!listening || message) await start();
@@ -261,8 +261,9 @@ function onCalibration(state) {
   if (!calibrating) return;
   if (state.phase === 'done') {
     calibrating = null;
-    setLowA(state.hz);
-    lowAHint = `Low A is now ${state.hz.toFixed(1)}.`;
+    learned = state.hz;
+    const within = Math.max(1, Math.round(state.spread / 2));
+    lowAHint = `Your low A is ${state.hz.toFixed(1)}, steady to ${within} ${centWord(within)}.`;
     navigator.vibrate?.(12);
   } else if (state.phase === 'failed') {
     const { min, max } = MODES[chanter()].lowA;
@@ -279,7 +280,9 @@ function showLowA() {
   put($('aHint'), lowAHint ?? LOW_A_HINT);
   $('aHint').classList.toggle('strong', lowAHint !== null);
   for (const b of $('body').querySelectorAll('[data-hz]')) b.setAttribute('aria-checked', Number(b.dataset.hz) === value);
-  put(button.lastChild, !calibrating ? 'Set from my low A'
+  $('again').hidden = learned === null;
+  put(button.lastChild, learned !== null ? `Use ${learned.toFixed(1)}`
+    : !calibrating ? 'Set from my low A'
     : !listening ? 'Starting the microphone'
     : calibrating.phase === 'waiting' ? 'Play low A now. Tap to cancel' : 'Hold it steady');
   button.firstChild.style.transform = `scaleX(${calibrating?.progress ?? 0})`;
@@ -289,7 +292,7 @@ function showLowA() {
 let openView = null;
 const sheet = createSheet({
   sheet: $('sheet'), scrim: $('scrim'), grab: $('grab'), done: $('done'), behind: $('main'), title: $('title'),
-  onHidden() { endCalibration(null); openView = null; lowAHint = null; },
+  onHidden() { endCalibration(null); openView = null; lowAHint = learned = null; },
 });
 const choices = (name, items, chosen) => `<div class="seg" role="radiogroup" aria-label="${name}">${
   items.map(([value, text]) => `<button role="radio" aria-checked="${value === chosen}" data-${name === 'Screen' ? 'light' : 'tolerance'}="${value}">${text}</button>`).join('')}</div>`;
@@ -302,7 +305,7 @@ const VIEWS = {
   lowA: ['Low A', () => `<p class="p">${drone() ? 'Drones are tuned to the pipe chanter\u2019s low A.' : MODES[instrument].label}</p>
     <div class="step"><button data-step="-0.1" aria-label="Lower by 0.1 hertz">\u2212</button><input class="num" id="aOut" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Low A in hertz"><button data-step="0.1" aria-label="Raise by 0.1 hertz">+</button></div>
     <div class="seg quick" role="radiogroup" aria-label="Quick pitches">${QUICK_PITCHES.map((x) => `<button data-hz="${x}" role="radio">${x}</button>`).join('')}</div>
-    <p class="p" id="aHint" role="status"></p><button class="wide listen" id="listen" data-listen><i></i><span></span></button>`, showLowA],
+    <p class="p" id="aHint" role="status"></p><button class="wide listen" id="listen" data-listen><i></i><span></span></button><button class="wide quiet" id="again" data-again hidden>Try again</button>`, showLowA],
 
   notes: ['All notes', () => `<p class="p">${pinned ? `Staying on ${noteName(pinned)}. Tap it again for all notes.` : 'Tap a note to stay on it.'}</p>${
     SCALE.toReversed().map(({ id, name }) => `<button class="item" data-pin="${id}" aria-pressed="${pinned === id}"><span>${name} <small>${pinned === id ? 'Pinned' : ''}</small></span><span class="num" id="v-${id}"></span></button>`).join('')
@@ -366,7 +369,12 @@ $('body').onclick = (e) => {
     endCalibration(null);
     setLowA(Math.min(max, Math.max(min, lowA[chanter()] + Number(d.step))));
   } else if (d.hz) { endCalibration(null); setLowA(Number(d.hz)); }
-  else if ('listen' in d) toggleCalibration();
+  else if ('listen' in d && learned !== null) {
+    const hz = learned;
+    setLowA(hz);
+    lowAHint = `Low A is now ${hz.toFixed(1)}.`;
+    showLowA();
+  } else if ('listen' in d || 'again' in d) toggleCalibration();
   else if (d.pin) {
     pinned = pinned === d.pin ? null : d.pin;
     if (pinned && mode === AUTO) instrument = 'pipe';

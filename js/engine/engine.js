@@ -13,6 +13,29 @@ const CLIP_SHARE = 0.002; // share of samples at full scale that spoils a frame
 const HIGHPASS_HZ = 60;   // removes handling rumble
 const SWITCH_CENTS = 8;   // stops the name flickering halfway between two notes
 
+/** Second-order Butterworth high-pass, fed in pieces. */
+class HighPass {
+  constructor(hz, sampleRate) {
+    const w = Math.tan(Math.PI * hz / sampleRate);
+    const norm = 1 / (1 + Math.SQRT2 * w + w * w);
+    this.coef = [norm, 2 * (w * w - 1) * norm, (1 - Math.SQRT2 * w + w * w) * norm];
+    this.past = [0, 0, 0, 0];
+  }
+
+  /** Filters the last `count` samples of `from` into the end of `to`. */
+  run(from, to, count) {
+    const [b, a1, a2] = this.coef;
+    let [x1, x2, y1, y2] = this.past;
+    for (let at = to.length - count; at < to.length; at++) {
+      const x = from[at];
+      const y = b * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      to[at] = y;
+    }
+    this.past = [x1, x2, y1, y2];
+  }
+}
+
 export class TunerEngine {
   constructor({ sampleRate, mode = 'pipe', lowA = MODES.pipe.lowA.default, scale = {}, pinned = null }) {
     if (!(sampleRate > 0)) throw new Error('A real sample rate is required');
@@ -44,11 +67,10 @@ export class TunerEngine {
     this.filled = 0;
     this.sinceHop = 0;
     this.samples = 0;
-    this.hp = [0, 0, 0, 0];
-    // Second-order Butterworth high-pass.
-    const w = Math.tan(Math.PI * HIGHPASS_HZ / this.sampleRate);
-    const norm = 1 / (1 + Math.SQRT2 * w + w * w);
-    this.coef = [norm, 2 * (w * w - 1) * norm, (1 - Math.SQRT2 * w + w * w) * norm];
+    this.rumble = new HighPass(HIGHPASS_HZ, this.sampleRate);
+    const { voiceHz } = MODES[mode];
+    this.voice = voiceHz ? new HighPass(voiceHz, this.sampleRate) : null;
+    this.voiced = voiceHz ? new Float32Array(size) : this.filtered;
   }
 
   /** Listen for low A. Progress and the result arrive in each reading's `calibration`. */
@@ -81,19 +103,14 @@ export class TunerEngine {
   }
 
   #append(input, offset, count) {
-    const { raw, filtered, hp } = this;
-    const [b, a1, a2] = this.coef;
+    const { raw, filtered, voiced } = this;
     raw.copyWithin(0, count);
+    raw.set(input.subarray(offset, offset + count), raw.length - count);
     filtered.copyWithin(0, count);
-    let [x1, x2, y1, y2] = hp;
-    for (let i = 0, at = raw.length - count; i < count; i++, at++) {
-      const x = input[offset + i];
-      const y = b * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2;
-      x2 = x1; x1 = x; y2 = y1; y1 = y;
-      raw[at] = x;
-      filtered[at] = y;
-    }
-    this.hp = [x1, x2, y1, y2];
+    this.rumble.run(raw, filtered, count);
+    if (!this.voice) return;
+    voiced.copyWithin(0, count);
+    this.voice.run(filtered, voiced, count);
   }
 
   #analyse() {
@@ -109,7 +126,7 @@ export class TunerEngine {
     if (clipped > n * CLIP_SHARE) status = 'overload';
     else if (levelDb < QUIET_DB) status = 'quiet';
     else {
-      heard = this.detector.detect(this.filtered);
+      heard = this.detector.detect(this.voiced);
       if (!heard || heard.clarity < MIN_CLARITY) status = 'unclear';
       else if (heard.hz < this.range.min || heard.hz > this.range.max) status = 'out-of-range';
     }

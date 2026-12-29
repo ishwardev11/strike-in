@@ -9,7 +9,8 @@ export const SEARCH_MAX_HZ = 1250;
 
 // The shortest period whose peak reaches this share of the best peak wins.
 // Lower risks low A reading as high A; higher risks the reverse.
-const PEAK_RATIO = 0.95;
+// 0.9 was chosen on real pipes: drones behind high A pull its own peak down.
+const PEAK_RATIO = 0.9;
 
 class FFT {
   constructor(size) {

@@ -76,3 +76,22 @@ test('low A can be learned after tuning a drone, and a pinned note ignores drone
   const pinned = auto({ pinned: 'e' });
   assert.ok(run(pinned, tone({ hz: 240, sampleRate, seconds: 1 })).every((r) => r.hz === null));
 });
+
+test('the chanter is read with all three drones sounding', () => {
+  // Real drones are strongest in their low harmonics; the chanter in its high ones.
+  const falling = Array.from({ length: 12 }, (_, i) => 1 / (i + 1) ** 1.5);
+  const seconds = 1;
+  const drones = [[240, 1], [240.3, 2], [120.1, 3]].map(([hz, seed]) => tone({ hz, sampleRate, seconds, timbre: falling, rms: 0.03, seed }));
+  for (const target of buildTargets('pipe', 480)) {
+    for (const detune of [-12, 0, 12]) {
+      const chanter = tone({ hz: target.hz * 2 ** (detune / 1200), sampleRate, seconds, timbre: TIMBRES.strongHarmonics, noise: 0.05 });
+      const live = run(auto(), chanter.map((v, i) => drones.reduce((sum, d) => sum + d[i], v))).filter((r) => r.live);
+      const label = `${target.name} ${detune} cents`;
+      assert.ok(live.length >= 30, `${label}: ${live.length} readings`);
+      for (const r of live) {
+        assert.equal(r.noteId, target.id, label);
+        assert.ok(Math.abs(r.cents - detune) <= 2, `${label}: ${r.cents}`);
+      }
+    }
+  }
+});
