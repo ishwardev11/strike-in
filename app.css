@@ -40,10 +40,14 @@ header button{display:flex;align-items:center;gap:6px;font-size:1.25rem}header b
 .strip svg{position:absolute;left:50%;top:0;width:64px;height:100%;margin-left:-32px}
 .strip span{position:relative;display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;font-size:1.25rem}
 .strip b{justify-self:end;font-weight:500;padding:3px 0;border-bottom:3px solid transparent}
-.strip i{justify-self:center;width:18px;height:18px;border-radius:50%;background:var(--wood2);border:2px solid var(--wood2)}
-.strip .in i{background:var(--tuned);border-color:var(--tuned)}.light .strip .in i{background:#fff;border-color:#fff}
-.strip .out i{border:3px solid var(--ivory)}
-.strip em{justify-self:start;font-style:normal;font-weight:600}
+/* Holes show fingering: filled is covered, hollow is open */
+.strip i{justify-self:center;width:20px;height:20px;border-radius:50%;background:var(--wood2);border:3px solid var(--wood2)}
+.strip .covered{background:var(--ivory);border-color:var(--ivory)}.strip .open{background:#0a0f16;border-color:var(--ivory)}
+.strip [data-note="High A"] i{outline:2px dashed var(--ivory);outline-offset:2px} /* thumb, at the back */
+.strip [data-note="Low G"] i{width:10px;height:10px;background:#0a0f16;border:0} /* sound hole, never fingered */
+/* Numbers show tuning: filled green is in tune, outlined is out */
+.strip em{justify-self:start;font-style:normal;font-weight:600;min-width:34px;text-align:center;padding:3px 4px;border:2px solid transparent;border-radius:14px}
+.strip .in em{background:var(--tuned);color:var(--on)}.strip .out em{border-color:var(--line);color:var(--fg)}
 .strip .now{color:var(--fg)}.strip .now b{font-weight:700;border-color:var(--fg)}
 .slide{grid-area:2/1/4/2;display:none;min-height:0;padding:4px 0}.slide svg{display:block;width:100%;height:100%}#tube{transition:transform .25s ease-out}
 .arrow{opacity:0;transition:opacity .15s}.arrow.show{opacity:1}

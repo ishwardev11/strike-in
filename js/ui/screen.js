@@ -20,6 +20,14 @@ function arc(from, to) {
   return `M${at(from)}A${DIAL.r} ${DIAL.r} 0 0 1 ${at(to)}`;
 }
 
+// Holes lifted for each note in standard fingering, written as the note level with each
+// hole. The low A hole is the bottom little finger and the high A hole is the thumb.
+const LIFTED = {
+  'Low G': [], 'Low A': ['Low A'], B: ['Low A', 'B'], C: ['B', 'C'], D: ['B', 'C', 'D'],
+  E: ['Low A', 'E'], F: ['Low A', 'E', 'F'], 'High G': ['Low A', 'E', 'F', 'High G'],
+  'High A': ['Low A', 'F', 'High G', 'High A'],
+};
+
 export const signed = (v) => { const r = Math.round(v); return r > 0 ? `+${r}` : r < 0 ? `\u2212${-r}` : '0'; };
 export const centWord = (v) => (Math.abs(Math.round(v)) === 1 ? 'cent' : 'cents');
 /** Touch the page only when something changed: cheap on a slow phone. */
@@ -35,6 +43,7 @@ export function createScreen() {
     label.textContent = name.replace('Low ', 'L').replace('High ', 'H');
     cell.append(label, document.createElement('i'), document.createElement('em'));
     cell.lastChild.className = 'num';
+    cell.dataset.note = name;
     return cell;
   });
   $('strip').append(...cells.toReversed()); // high A at the top, as the chanter is held
@@ -116,7 +125,10 @@ export function createScreen() {
       flag($('main'), 'blank', !shown);
       flag($('main'), 'held', held);
       flag($('main'), 'isdrone', drone);
+      const lifted = shown && !drone ? LIFTED[SCALE.find((n) => n.id === shown.noteId)?.name] : null;
       cells.forEach((cell, i) => {
+        const hole = !lifted ? '' : lifted.includes(SCALE[i].name) ? 'open' : 'covered';
+        if (cell.children[1].className !== hole) cell.children[1].className = hole;
         const v = last[i] == null ? null : Math.round(last[i]);
         const cls = (shown?.noteId === SCALE[i].id ? 'now ' : '') + (v === null ? '' : Math.abs(v) > tolerance ? 'out' : 'in');
         if (cell.className !== cls) cell.className = cls;
@@ -132,6 +144,7 @@ export function createScreen() {
       colour(tolerance, tuned);
       put($('word'), tuned ? 'IN TUNE' : flat ? 'FLAT' : 'SHARP');
       put($('cents'), signed(shown.number));
+      put($('cents').nextElementSibling, ` ${centWord(shown.number)}`);
       put($('hz'), asLowA(shown.cents, lowA).toFixed(1));
 
       const move = tuned ? 'Don\u2019t move the slide' : flat ? 'Make the slide shorter' : 'Make the slide longer';
