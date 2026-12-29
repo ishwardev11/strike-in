@@ -311,8 +311,15 @@ const VIEWS = {
   settings: ['Settings', () => `<fieldset><legend>In tune within (cents)</legend>${choices('In tune within, in cents', TOLERANCES.map((x) => [x, x]), tolerance)}</fieldset>
     <fieldset><legend>Screen</legend>${choices('Screen', [[false, 'Dark'], [true, 'Outdoor']], light)}</fieldset>
     <fieldset><legend>Microphone</legend><p class="p">${microphoneText()}</p>${listening
-      ? `<button class="wide quiet" data-record ${recording ? 'disabled' : ''}>${recording ? 'Recording. Keep playing' : `Save a ${RECORD_SECONDS}-second test recording`}</button><button class="wide quiet" data-stop>Stop listening</button>` : ''}</fieldset>`],
+      ? `<button class="wide quiet" data-record ${recording ? 'disabled' : ''}>${recording ? 'Recording. Keep playing' : `Save a ${RECORD_SECONDS}-second test recording`}</button><button class="wide quiet" data-stop>Stop listening</button>` : ''}</fieldset>
+    <p class="p num">${screenText()}</p>`],
 };
+
+/** For working out layout faults from a screenshot. */
+function screenText() {
+  const main = $('main').offsetHeight, seen = Math.round(visualViewport?.height ?? 0);
+  return `Screen ${innerWidth} x ${innerHeight}, layout ${main}, visible ${seen}`;
+}
 
 function microphoneText() {
   if (!listening) return 'Not listening. Recordings are saved on this phone only.';
