@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b0b0c">
+<title>Strike In: engine test</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<main>
+  <h1>Strike In: engine test</h1>
+  <button id="message" class="message" type="button" role="alert" hidden></button>
+  <section class="reading" aria-label="Reading">
+    <p id="note" class="note">--</p>
+    <p><span id="hz" class="number">--</span> Hz</p>
+    <p><span id="cents" class="number">--</span> cents</p>
+    <p id="held" class="held"></p>
+  </section>
+  <p id="status" class="status">Stopped</p>
+  <button id="toggle" class="primary" type="button">Start</button>
+
+  <label for="mode">Mode</label>
+  <select id="mode"></select>
+
+  <label for="lowA" id="lowALabel"></label>
+  <div class="stepper">
+    <button id="down" type="button" aria-label="Lower low A by 0.1 Hz">&minus;</button>
+    <input id="lowA" type="number" inputmode="decimal" step="0.1">
+    <button id="up" type="button" aria-label="Raise low A by 0.1 Hz">+</button>
+  </div>
+
+  <p id="warning" class="warning" hidden></p>
+  <dl>
+    <dt>Input level</dt><dd id="level">--</dd>
+    <dt>Clarity</dt><dd id="clarity">--</dd>
+    <dt>Sample rate</dt><dd id="sampleRate">--</dd>
+    <dt>Phone processing</dt><dd id="processing">--</dd>
+  </dl>
+  <button id="record" type="button" disabled>Save a 10-second test recording</button>
+  <p class="small">The recording is saved on this phone only.</p>
+</main>
+</body>
+</html>
