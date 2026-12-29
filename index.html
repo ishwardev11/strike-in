@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0a0f16">
 <title>Strike In</title>
@@ -16,8 +16,8 @@
  <div id="note" class="note idle">Strike In</div>
  <div class="freq num"><span><b id="hz"></b> Hz</span></div>
  <section id="panel" class="panel" aria-label="Pitch line"><div class="fill"></div><canvas id="cv"></canvas>
-  <div class="row t" id="wt"><span class="word"></span><span class="word num"><b></b><small> cents</small></span></div><div class="row t hint" id="ht"><b></b><span></span></div>
-  <div class="row b" id="wb"><span class="word"></span><span class="word num"><b></b><small> cents</small></span></div><div class="row b hint" id="hb"><b></b><span></span></div>
+  <div class="row t"><span id="word"></span><span class="num"><b id="cents"></b><small> cents</small></span></div>
+  <div class="row b hint"><b id="advice"></b><span id="steady"></span></div>
   <div class="message" id="message" role="status"></div></section>
  <button id="strip" class="strip" aria-label="All notes" aria-haspopup="dialog"><svg viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--ivory)" d="M0 1h7v34H0z"/><path fill="var(--wood)" d="M9 3C15 3 17 7 24 7L360 11v14L24 29C17 29 15 33 9 33z"/></svg></button>
  <div class="slide" aria-hidden="true"><svg viewBox="0 0 328 104"><path fill="var(--wood)" d="M0 36h112v32H0z"/><path fill="var(--ivory)" d="M112 32h10v40h-10z"/><path fill="var(--dim)" d="M122 43h100v18H122z"/><g id="tube"><path fill="var(--ivory)" d="M190 32h10v40h-10z"/><path fill="var(--wood)" d="M200 36h66l14-8h8v48h-8l-14-8h-66z"/><path fill="var(--ivory)" d="M288 26h8v52h-8z"/></g><g fill="none" stroke="var(--fg)" stroke-width="4"><path class="arrow" id="shorter" d="M252 92h-60m12-9l-12 9 12 9"/><path class="arrow" id="longer" d="M192 92h60m-12-9l12 9-12 9"/></g></svg></div>

@@ -20,7 +20,6 @@ const flag = (el, name, on) => { if (el.classList.contains(name) !== on) el.clas
 export function createScreen() {
   const line = createPitchLine($('cv'));
   const bars = [...$('mic').children];
-  const rows = { top: $('wt'), bottom: $('wb'), topHint: $('ht'), bottomHint: $('hb') };
   const cells = SCALE.map(({ name }) => {
     const cell = document.createElement('span');
     cell.append(name.replace('Low ', 'L').replace('High ', 'H'), document.createElement('i'), document.createElement('em'));
@@ -108,16 +107,14 @@ export function createScreen() {
       const tuned = Math.abs(shown.number) <= tolerance, flat = !tuned && shown.number < 0;
       flag($('panel'), 'tuned', tuned);
       colour(tolerance);
-      const word = flat ? rows.bottom : rows.top, hint = flat ? rows.topHint : rows.bottomHint;
-      for (const row of Object.values(rows)) flag(row, 'show', row === word || row === hint);
-      put(word.children[0], tuned ? 'IN TUNE' : flat ? 'FLAT' : 'SHARP');
-      put(word.children[1].firstChild, signed(shown.number));
+      put($('word'), tuned ? 'IN TUNE' : flat ? 'FLAT' : 'SHARP');
+      put($('cents'), signed(shown.number));
       put($('hz'), asLowA(shown.cents, lowA).toFixed(1));
 
       const move = tuned ? 'Don\u2019t move the slide' : flat ? 'Make the slide shorter' : 'Make the slide longer';
-      put(hint.children[0], held ? status : drone ? move : '');
+      put($('advice'), held ? status : drone ? move : '');
       const steady = held || shown.steady == null ? null : Math.max(1, Math.round(shown.steady));
-      put(hint.children[1], steady === null ? '' : `Steady to ${steady} ${centWord(steady)}`);
+      put($('steady'), steady === null ? '' : `Steady to ${steady} ${centWord(steady)}`);
       if (drone) {
         $('tube').style.transform = `translateX(${Math.round(Math.max(-24, Math.min(24, -shown.cents * 1.7)))}px)`;
         flag($('shorter'), 'show', flat);
