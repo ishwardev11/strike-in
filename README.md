@@ -20,7 +20,8 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - Low A is always written at pipe chanter pitch (465 to 490), also for the practice chanter.
 - Colour is used only for tuning: red, amber, then green. The words SHARP, FLAT and IN TUNE
   and the position of the line say the same without colour.
-- "Set from my low A" takes the median of 3 seconds and refuses a spread above 15 cents.
+- "Set from my low A" takes the median of the steadiest 3 seconds (listening for up to 6), refuses a spread above 15 cents, and asks before using it.
+- The pipe chanter is found from its harmonics above 1000 Hz, so it can be read with the drones going. Settings were chosen on real recordings, which are private and not in this project.
 - The microphone is switched off while the app is out of sight and restarts on return.
 - Automatic recognises the pipe chanter, tenor or bass by pitch. The practice chanter is chosen
   by hand, because its low A is a tenor's pitch. A tenor must sound for 0.4 s to take over, since
