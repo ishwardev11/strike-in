@@ -26,6 +26,11 @@ export class NoteTracker {
   /** A short note colours every frame that overlaps it: its length plus one window. */
   constructor(windowSec) {
     this.holdSec = Math.max(MIN_HOLD_SEC, GRACE_SEC + windowSec);
+    this.clear();
+  }
+
+  /** Forget everything, including the held reading. */
+  clear() {
     this.hz = null; // last accepted reading; kept through silence
     this.interrupt();
   }

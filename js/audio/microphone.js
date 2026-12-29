@@ -22,7 +22,7 @@ export function processingState(settings) {
 }
 
 export class Microphone {
-  /** Callbacks: onReading, onRecorded, onInterrupted(message), onResumed. */
+  /** Callbacks: onReading, onRecorded, onPaused(message), onResumed. */
   constructor(callbacks) { this.callbacks = callbacks; }
 
   /** Must be called from a tap. Throws an Error with a message fit to show. */
@@ -45,7 +45,7 @@ export class Microphone {
         if (data.type === 'reading') this.callbacks.onReading(data.reading);
         else this.callbacks.onRecorded(data);
       };
-      this.worker.onerror = () => this.callbacks.onInterrupted('The pitch engine stopped. Press Stop, then Start.');
+      this.worker.onerror = () => this.callbacks.onPaused('The pitch engine stopped. Press Start to go on.');
 
       const { port1, port2 } = new MessageChannel();
       this.worker.postMessage({ type: 'start', port: port1, config: { ...config, sampleRate: this.context.sampleRate } }, [port1]);
@@ -55,26 +55,31 @@ export class Microphone {
       this.context.createMediaStreamSource(this.stream).connect(this.node).connect(this.context.destination);
 
       const track = this.stream.getAudioTracks()[0];
-      track.onended = () => this.callbacks.onInterrupted('The microphone was disconnected. Press Stop, then Start.');
-      track.onmute = () => this.callbacks.onInterrupted('Another app or a call is using the microphone.');
+      track.onended = () => this.callbacks.onPaused('The microphone was disconnected. Press Start to go on.');
+      track.onmute = () => this.callbacks.onPaused('Another app or a call is using the microphone.');
       track.onunmute = () => this.callbacks.onResumed();
       this.context.onstatechange = () => {
         if (this.context.state === 'running') this.callbacks.onResumed();
-        else if (this.context.state !== 'closed') this.callbacks.onInterrupted('Listening is paused. Tap here to continue.');
+        else if (this.context.state !== 'closed') this.callbacks.onPaused('Listening is paused. Press Start to go on.');
       };
       await this.resume();
+      if (this.context.state !== 'running') throw new Error('The phone needs a tap before it can listen. Press Start.');
       return { sampleRate: this.context.sampleRate, processing: processingState(track.getSettings()) };
     } catch (error) {
       await this.stop();
+      if (error.constructor === Error) throw error;
       throw new Error(ERRORS[error.name] ?? `The microphone could not start (${error.name}: ${error.message}).`);
     }
   }
 
+  /** Some browsers never answer when a tap is needed first, so do not wait for ever. */
   async resume() {
-    if (this.context && this.context.state !== 'running') await this.context.resume();
+    if (!this.context || this.context.state === 'running') return;
+    await Promise.race([this.context.resume(), new Promise((done) => setTimeout(done, 1500))]);
   }
 
   configure(config) { this.worker?.postMessage({ type: 'configure', config }); }
+  calibrate(on) { this.worker?.postMessage({ type: 'calibrate', on }); }
   record(seconds) { this.worker?.postMessage({ type: 'record', seconds }); }
 
   async stop() {

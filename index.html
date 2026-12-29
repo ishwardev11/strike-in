@@ -2,46 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#0b0b0c">
-<title>Strike In: engine test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0a0f16">
+<title>Strike In</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="app.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
-<main>
-  <h1>Strike In: engine test</h1>
-  <button id="message" class="message" type="button" role="alert" hidden></button>
-  <section class="reading" aria-label="Reading">
-    <p id="note" class="note">--</p>
-    <p><span id="hz" class="number">--</span> Hz</p>
-    <p><span id="cents" class="number">--</span> cents</p>
-    <p id="held" class="held"></p>
-  </section>
-  <p id="status" class="status">Stopped</p>
-  <button id="toggle" class="primary" type="button">Start</button>
-
-  <label for="mode">Mode</label>
-  <select id="mode"></select>
-
-  <label for="lowA" id="lowALabel"></label>
-  <div class="stepper">
-    <button id="down" type="button" aria-label="Lower low A by 0.1 Hz">&minus;</button>
-    <input id="lowA" type="number" inputmode="decimal" step="0.1">
-    <button id="up" type="button" aria-label="Raise low A by 0.1 Hz">+</button>
-  </div>
-
-  <p id="warning" class="warning" hidden></p>
-  <dl>
-    <dt>Input level</dt><dd id="level">--</dd>
-    <dt>Clarity</dt><dd id="clarity">--</dd>
-    <dt>Sample rate</dt><dd id="sampleRate">--</dd>
-    <dt>Phone processing</dt><dd id="processing">--</dd>
-  </dl>
-  <button id="record" type="button" disabled>Save a 10-second test recording</button>
-  <p class="small">The recording is saved on this phone only.</p>
+<main id="main" class="idle blank">
+ <header><button id="mode" aria-haspopup="dialog"><span></span><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><span class="mic" id="mic" role="img" aria-label="Microphone level"><i></i><i></i><i></i><i></i><i></i></span><button id="lowA" class="num" aria-haspopup="dialog"><span>Low A</span><b></b></button></header>
+ <div id="note" class="note idle">Strike In</div>
+ <div class="freq num"><span><b id="hz"></b> Hz</span></div>
+ <section id="panel" class="panel" aria-label="Pitch line"><div class="fill"></div><canvas id="cv"></canvas>
+  <div class="row t" id="wt"><span class="word"></span><span class="word num"><b></b><small> cents</small></span></div><div class="row t hint" id="ht"><b></b><span></span></div>
+  <div class="row b" id="wb"><span class="word"></span><span class="word num"><b></b><small> cents</small></span></div><div class="row b hint" id="hb"><b></b><span></span></div>
+  <div class="message" id="message" role="status"></div></section>
+ <button id="strip" class="strip" aria-label="All notes" aria-haspopup="dialog"><svg viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--ivory)" d="M0 1h7v34H0z"/><path fill="var(--wood)" d="M9 3C15 3 17 7 24 7L360 11v14L24 29C17 29 15 33 9 33z"/></svg></button>
+ <div class="slide" aria-hidden="true"><svg viewBox="0 0 328 104"><path fill="var(--wood)" d="M0 36h112v32H0z"/><path fill="var(--ivory)" d="M112 32h10v40h-10z"/><path fill="var(--dim)" d="M122 43h100v18H122z"/><g id="tube"><path fill="var(--ivory)" d="M190 32h10v40h-10z"/><path fill="var(--wood)" d="M200 36h66l14-8h8v48h-8l-14-8h-66z"/><path fill="var(--ivory)" d="M288 26h8v52h-8z"/></g><g fill="none" stroke="var(--fg)" stroke-width="4"><path class="arrow" id="shorter" d="M252 92h-60m12-9l-12 9 12 9"/><path class="arrow" id="longer" d="M192 92h60m-12-9l12 9-12 9"/></g></svg></div>
+ <div class="btns"><button id="lock" class="btn main"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.500 9h13v9h-13z" fill="currentColor"/></svg><span>Start</span></button><button id="settings" class="btn" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 6h18M1 14h18" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="6" r="3.500" fill="currentColor"/><circle cx="6" cy="14" r="3.500" fill="currentColor"/></svg>Settings</button></div>
 </main>
+<div id="scrim" class="scrim"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="title"><div id="grab" class="grab"><h2 id="title" tabindex="-1"></h2><button id="done">Done</button></div><div id="body" class="body"></div></div>
 </body>
 </html>

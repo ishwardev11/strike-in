@@ -7,7 +7,7 @@ import { TIMBRES, tone, whiteNoise, join, run } from './tones.js';
 for (const sampleRate of [44100, 48000]) {
   test(`silence and noise give no note at ${sampleRate} Hz`, () => {
     for (const mode of Object.keys(MODES)) {
-      const lowA = mode === 'practice' ? 240 : 480;
+      const lowA = 480;
       const none = (audio, what) => {
         const readings = run(new TunerEngine({ sampleRate, mode, lowA }), audio);
         assert.ok(readings.length > 10);

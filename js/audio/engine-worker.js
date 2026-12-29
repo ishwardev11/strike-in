@@ -23,6 +23,8 @@ onmessage = ({ data }) => {
     data.port.onmessage = onAudio;
   } else if (data.type === 'configure') {
     engine?.configure(data.config);
+  } else if (data.type === 'calibrate') {
+    if (data.on) engine?.startCalibration(); else engine?.cancelCalibration();
   } else if (data.type === 'record' && engine) {
     recording = { samples: new Float32Array(Math.round(data.seconds * engine.sampleRate)), at: 0 };
   }

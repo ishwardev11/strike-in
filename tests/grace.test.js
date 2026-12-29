@@ -7,7 +7,7 @@ import { tone, join, run } from './tones.js';
 for (const sampleRate of [44100, 48000]) {
   test(`50 ms grace notes never change the reading at ${sampleRate} Hz`, () => {
     for (const mode of ['pipe', 'practice']) {
-      const lowA = mode === 'practice' ? 240 : 480;
+      const lowA = 480;
       const targets = buildTargets(mode, lowA);
       for (const main of targets) {
         for (const grace of targets) {

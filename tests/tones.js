@@ -59,3 +59,15 @@ export function run(engine, audio, block = 1024) {
   for (let i = 0; i < audio.length; i += block) out.push(...engine.process(audio.subarray(i, i + block)));
   return out;
 }
+
+/** A tone whose pitch wanders: `centsAt(t)` gives the offset at each moment. */
+export function wobble({ hz, sampleRate, seconds, centsAt, rms = 0.12, timbre = TIMBRES.strongHarmonics }) {
+  const norm = rms / Math.sqrt(timbre.reduce((s, a) => s + a * a / 2, 0));
+  const out = new Float32Array(Math.round(seconds * sampleRate));
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    phase += 2 * Math.PI * hz * 2 ** (centsAt(i / sampleRate) / 1200) / sampleRate;
+    for (let h = 0; h < timbre.length; h++) out[i] += norm * timbre[h] * Math.sin(phase * (h + 1));
+  }
+  return out;
+}

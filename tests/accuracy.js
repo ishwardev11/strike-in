@@ -26,8 +26,7 @@ function checkSteady({ mode, lowA, sampleRate, target, detune = 0, timbre, noise
 export function accuracyTests(mode, sampleRate) {
   test(`${MODES[mode].label} at ${sampleRate} Hz: right note within 2 cents`, (t) => {
     let worst = 0, count = 0;
-    for (const pipeLowA of LOW_A) {
-      const lowA = mode === 'practice' ? pipeLowA / 2 : pipeLowA;
+    for (const lowA of LOW_A) {
       for (const target of buildTargets(mode, lowA)) {
         for (const [name, timbre] of Object.entries(TIMBRES)) {
           for (const noise of [0, 0.1, 0.2]) {

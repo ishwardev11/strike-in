@@ -1,26 +1,40 @@
 // The whole pitch engine: raw samples in, readings out.
 
-import { MODES, buildTargets, acceptedRange, nearestNote } from './scale.js';
+import { MODES, buildTargets, acceptedRange, pinnedRange, nearestNote, asLowA, centsBetween } from './scale.js';
 import { PitchDetector } from './detector.js';
 import { NoteTracker } from './tracker.js';
+import { Steadiness } from './steadiness.js';
+import { LowACalibrator } from './calibrator.js';
 
 const QUIET_DB = -55;
 const MIN_CLARITY = 0.85;
 const CLIP_LEVEL = 0.99;
 const CLIP_SHARE = 0.002; // share of samples at full scale that spoils a frame
 const HIGHPASS_HZ = 60;   // removes handling rumble
+const SWITCH_CENTS = 8;   // stops the name flickering halfway between two notes
 
 export class TunerEngine {
-  constructor({ sampleRate, mode = 'pipe', lowA = MODES.pipe.lowA.default, scale = {} }) {
+  constructor({ sampleRate, mode = 'pipe', lowA = MODES.pipe.lowA.default, scale = {}, pinned = null }) {
     if (!(sampleRate > 0)) throw new Error('A real sample rate is required');
     this.sampleRate = sampleRate;
-    this.configure({ mode, lowA, scale });
+    this.configure({ mode, lowA, scale, pinned });
   }
 
-  configure({ mode, lowA, scale = {} }) {
+  /** `pinned` is a note id to stay on, or null. Changing only low A or the pin keeps listening without a break. */
+  configure({ mode, lowA, scale = {}, pinned = null }) {
+    const targets = buildTargets(mode, lowA, scale);
+    const only = targets.find((t) => t.id === pinned);
+    this.lowA = lowA;
+    this.targets = only ? [only] : targets;
+    this.range = only ? pinnedRange(only) : acceptedRange(mode, targets);
+    this.noteId = null;
+    this.steadiness = new Steadiness();
+    if (mode === this.mode) {
+      this.tracker.clear();
+      return;
+    }
     this.mode = mode;
-    this.targets = buildTargets(mode, lowA, scale);
-    this.range = acceptedRange(mode, this.targets);
+    this.calibrator = null;
     const size = Math.round(MODES[mode].windowSec * this.sampleRate);
     this.hop = Math.round(MODES[mode].hopSec * this.sampleRate);
     this.detector = new PitchDetector(this.sampleRate, size);
@@ -36,6 +50,15 @@ export class TunerEngine {
     const norm = 1 / (1 + Math.SQRT2 * w + w * w);
     this.coef = [norm, 2 * (w * w - 1) * norm, (1 - Math.SQRT2 * w + w * w) * norm];
   }
+
+  /** Listen for low A. Progress and the result arrive in each reading's `calibration`. */
+  startCalibration() {
+    const mode = MODES[this.mode];
+    const chanter = mode.drone ? MODES.pipe : mode;
+    this.calibrator = new LowACalibrator({ limits: chanter.lowA, divisor: chanter.refDivisor });
+  }
+
+  cancelCalibration() { this.calibrator = null; }
 
   /** Feed any number of samples. Returns one reading per completed hop. */
   process(input) {
@@ -96,9 +119,18 @@ export class TunerEngine {
     if (status === 'ok') live = this.tracker.push(heard, time);
     else this.tracker.interrupt();
     const hz = this.tracker.hz;
-    const match = hz === null ? null : nearestNote(hz, this.targets);
+    const match = hz === null ? null : this.#match(hz, live);
+    const steady = live ? this.steadiness.push(match.target.id, match.cents, time) : null;
+    if (!live) this.steadiness.reset();
+
+    let calibration = null;
+    if (this.calibrator) {
+      calibration = this.calibrator.push({ hz: heard?.hz ?? null, status, time });
+      if (this.calibrator.finished) this.calibrator = null;
+    }
     return {
-      time, status, live, levelDb,
+      time, status, live, levelDb, steady, calibration,
+      mode: this.mode, lowA: this.lowA,
       clarity: heard?.clarity ?? 0,
       heardHz: heard?.hz ?? null, // this frame alone, before any checks
       hz,                         // smoothed; held when live is false
@@ -106,6 +138,18 @@ export class TunerEngine {
       note: match?.target.name ?? null,
       targetHz: match?.target.hz ?? null,
       cents: match?.cents ?? null,
+      reads: match ? asLowA(match.cents, this.lowA) : null, // the number a piper expects
     };
+  }
+
+  #match(hz, live) {
+    const nearest = nearestNote(hz, this.targets);
+    const current = this.targets.find((t) => t.id === this.noteId);
+    if (current && nearest.target !== current) {
+      const cents = centsBetween(hz, current.hz);
+      if (Math.abs(cents) < Math.abs(nearest.cents) + SWITCH_CENTS) return { target: current, cents };
+    }
+    if (live) this.noteId = nearest.target.id;
+    return nearest;
   }
 }

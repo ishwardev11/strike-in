@@ -1,8 +1,12 @@
 // Modes, scale ratios and note matching. No browser code in this folder.
+//
+// Pipers read every note against low A, so low A is always written the way it
+// sounds on the pipe chanter (465 to 490). `refDivisor` is how many times lower
+// the mode really sounds: the practice chanter and tenor are one octave down.
 
 export const MODES = {
   pipe:     { label: 'Pipe chanter',     windowSec: 0.043, hopSec: 0.02, refDivisor: 1, lowA: { min: 465, max: 490, default: 480 } },
-  practice: { label: 'Practice chanter', windowSec: 0.064, hopSec: 0.02, refDivisor: 1, lowA: { min: 232.5, max: 245, default: 240 } },
+  practice: { label: 'Practice chanter', windowSec: 0.064, hopSec: 0.02, refDivisor: 2, lowA: { min: 465, max: 490, default: 480 } },
   // Drone targets come from the pipe chanter's low A.
   tenor:    { label: 'Tenor drone',      windowSec: 0.085, hopSec: 0.02, refDivisor: 2, drone: true },
   bass:     { label: 'Bass drone',       windowSec: 0.170, hopSec: 0.04, refDivisor: 4, drone: true },
@@ -23,12 +27,13 @@ export const SCALE = [
 
 const CHANTER_MARGIN_CENTS = 100;
 const DRONE_MARGIN_CENTS = 400; // a drone slide can start a long way out
+const PIN_MARGIN_CENTS = 150;
 
 export const centsBetween = (hz, target) => 1200 * Math.log2(hz / target);
 const shift = (hz, cents) => hz * 2 ** (cents / 1200);
 
 /**
- * Targets for a mode. `lowA` is that chanter's own low A in Hz
+ * True frequencies to aim for. `lowA` is the reference as the player sees it
  * (for drones, the pipe chanter's). `ratioChoice` maps note id to an index
  * into its ratios; `offsets` maps note id to cents.
  */
@@ -38,7 +43,7 @@ export function buildTargets(modeId, lowA, { ratioChoice = {}, offsets = {} } = 
   if (mode.drone) return [{ id: modeId, name: mode.label, hz: lowA / mode.refDivisor }];
   return SCALE.map(({ id, name, ratios }) => {
     const [n, d] = ratios[ratioChoice[id] ?? 0] ?? ratios[0];
-    return { id, name, hz: shift(lowA * n / d, offsets[id] ?? 0) };
+    return { id, name, hz: shift(lowA / mode.refDivisor * n / d, offsets[id] ?? 0) };
   });
 }
 
@@ -48,6 +53,12 @@ export function acceptedRange(modeId, targets) {
   const hz = targets.map((t) => t.hz);
   return { min: shift(Math.min(...hz), -margin), max: shift(Math.max(...hz), margin) };
 }
+
+/** What a note reads against low A: exactly low A when it is in tune. */
+export const asLowA = (cents, lowA) => shift(lowA, cents);
+
+/** Staying on one note: everything too far from it is ignored. */
+export const pinnedRange = (target) => ({ min: shift(target.hz, -PIN_MARGIN_CENTS), max: shift(target.hz, PIN_MARGIN_CENTS) });
 
 export function nearestNote(hz, targets) {
   let best = null;
