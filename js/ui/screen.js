@@ -1,6 +1,6 @@
 // The main screen: note, number, dial, pitch panel, chanter and drone slide.
 
-import { SCALE, asLowA } from '../engine/scale.js';
+import { SCALE, asLowA, shortName } from '../engine/scale.js';
 import { createPitchLine } from './pitch-line.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +50,7 @@ export function createScreen() {
   const cells = SCALE.map(({ name }) => {
     const cell = document.createElement('span');
     const label = document.createElement('b');
-    label.textContent = name.replace('Low ', 'L').replace('High ', 'H');
+    label.textContent = shortName(name);
     cell.append(label, document.createElement('i'), document.createElement('em'));
     cell.lastChild.className = 'num';
     cell.dataset.note = name;
@@ -108,11 +108,13 @@ export function createScreen() {
       shown.steady = steady;
       lastAt = now;
       line.add(now, shown.cents);
+      line.note(noteId, now, cents);
     },
 
-    /** Low A moved, so everything on screen is this much further from its target. */
-    shift(by) {
-      line.shift(by);
+    /** Targets moved: `byNote(id)` is how much further each note now is from its own. */
+    shift(byNote) {
+      const by = shown ? byNote(shown.noteId) : 0;
+      line.shift(by, byNote);
       if (shown) { shown.cents += by; shown.number = Math.round(shown.cents); }
     },
 

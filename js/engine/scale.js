@@ -76,3 +76,6 @@ export function nearestNote(hz, targets) {
   }
   return best;
 }
+
+/** "High A" as "HA", for tight places. */
+export const shortName = (name) => name.replace('Low ', 'L').replace('High ', 'H');

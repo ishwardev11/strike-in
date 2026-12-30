@@ -1,12 +1,19 @@
-// The last ten seconds of pitch, drawn around the target line.
+// Pitch around the target line: a held note as its last ten seconds, a tune as one bar for each note.
+
+import { RecentNotes } from '../engine/recent.js';
+import { SCALE, shortName } from '../engine/scale.js';
 
 const SECONDS = 10;
 const LIMIT = 24;      // the line stops here when it is further out
 const LEFT = 14, RIGHT = 24;
+const COLUMNS = 7;     // notes of a tune on screen
+
+const LABELS = Object.fromEntries(SCALE.map(({ id, name }) => [id, shortName(name)]));
 
 export function createPitchLine(canvas) {
   const g = canvas.getContext('2d');
   let points = [];     // [seconds, cents], or [seconds, null] for a break
+  const recent = new RecentNotes();
   let css = {};
 
   function theme() {
@@ -39,8 +46,11 @@ export function createPitchLine(canvas) {
     g.globalAlpha = 1;
     g.fillStyle = g.strokeStyle = ink;
 
-    // One segment per held note
     while (points.length && points[0][0] < now - SECONDS - 0.2) points.shift();
+    const { list, held } = recent;
+    if (list.length && !held) { drawNotes(list, { w, h, unit, middle }); return; }
+
+    // The held note alone; what came before it was a tune
     g.save();
     g.beginPath();
     g.rect(LEFT, 0, w, h);
@@ -56,7 +66,10 @@ export function createPitchLine(canvas) {
       }
       run = [];
     };
-    for (const [t, c] of points) { if (c === null) finish(); else run.push([X(t), Y(c)]); }
+    for (const [t, c] of points) {
+      if (held && t < held.start) continue;
+      if (c === null) finish(); else run.push([X(t), Y(c)]);
+    }
     const live = run.length > 0;
     if (live) run.push([right, run.at(-1)[1]]);
     finish();
@@ -68,13 +81,54 @@ export function createPitchLine(canvas) {
     g.globalAlpha = 1;
   }
 
+  /** One level bar for each note, evenly spaced, with the newest on the right. */
+  function drawNotes(list, { w, h, unit, middle }) {
+    const step = (w - 12) / COLUMNS, half = step * 0.34, size = Math.min(19, step * 0.62);
+    g.save();
+    g.lineCap = g.lineJoin = 'round';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    list.forEach(({ id, cents }, i) => {
+      const newest = i === list.length - 1, x = w - 6 - step * (list.length - i - 0.5);
+      const off = Math.abs(cents) > LIMIT, side = cents < 0 ? -1 : 1; // side: 1 is above the target
+      // An arrow outside the bar says the note is further out than the graph goes.
+      const edge = middle - (LIMIT * unit - 10) * side;
+      const y = off ? edge : middle - cents * unit;
+      const weight = newest ? 8 : 5;
+      g.lineWidth = weight;
+      g.beginPath();
+      g.moveTo(x - half + weight / 2, y);
+      g.lineTo(x + half - weight / 2, y);
+      g.stroke();
+      if (off) {
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(x - 5, y - 6 * side);
+        g.lineTo(x, y - 11 * side);
+        g.lineTo(x + 5, y - 6 * side);
+        g.stroke();
+      }
+      // The name goes on the far side from the target, unless there is no room for it there.
+      const away = weight / 2 + size * 0.65, out = y - away * side;
+      const fits = !off && out > size / 2 && out < h - size / 2;
+      g.font = `${newest ? 700 : 600} ${size}px "Barlow Condensed", "Roboto Condensed", sans-serif`;
+      g.fillText(LABELS[id], x, fits ? out : y + away * side);
+    });
+    g.restore();
+  }
+
   return {
     draw, theme,
     add(time, cents) { points.push([time, cents]); },
+    /** A reading of a chanter note, before smoothing. Drones are never a tune. */
+    note(id, time, cents) { if (LABELS[id]) recent.add(id, cents, time); else recent.clear(); },
     /** Start a new segment. */
     lift(time) { if (points.length && points.at(-1)[1] !== null) points.push([time, null]); },
-    clear() { points = []; },
-    /** Low A moved: every point is now this much further from its target. */
-    shift(by) { points = points.map(([t, c]) => [t, c === null ? null : c + by]); },
+    clear() { points = []; recent.clear(); },
+    /** Targets moved: the line is `by` further from its own, and each note `byNote(id)`. */
+    shift(by, byNote) {
+      points = points.map(([t, c]) => [t, c === null ? null : c + by]);
+      recent.shift(byNote);
+    },
   };
 }

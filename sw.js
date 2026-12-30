@@ -3,7 +3,7 @@
 // Every file is checked against its fingerprint before it is kept, so the phone never
 // holds a mixture of two versions. `npm run stamp` rewrites the list below.
 /* files */
-const VERSION = '68752a8';
+const VERSION = '93e7a69';
 const FILES = {
   "app.css": "sha256-0tq5sHzIFDJaj/s5Qtt22t4O74I2tjL0OlFqcs1Kwvw=",
   "app.webmanifest": "sha256-VWxGiSOLQN1F8skJsma+/xsSUW2lIXevB34+UqZty3o=",
@@ -26,16 +26,17 @@ const FILES = {
   "js/engine/engine.js": "sha256-Hm8bUeGmGLzvML9a9P0Ix8S7ne1+9nmmmDMqaBVCaOc=",
   "js/engine/history.js": "sha256-87RFaqyCgpL8wW+x5SFImaT1fDKkRPHaaao+ngeZO0I=",
   "js/engine/practice.js": "sha256-1sbly9j3VHC1LxSRYIEvh0tjiji4wjzdKxjTmFu+uxY=",
-  "js/engine/scale.js": "sha256-6JMEEBynCTNju/tTR1rksSz13xn+Pa3Z6ZW6hRRocps=",
+  "js/engine/recent.js": "sha256-6oAOIppZ/Zi/lruhJsQXfVhRq1joIZj7zxRJfIve3bI=",
+  "js/engine/scale.js": "sha256-BkNfksTmi+k/W9MVnzJMRJifPGtyExRAEV8tNLW2zEM=",
   "js/engine/steadiness.js": "sha256-UjdVxXmgTiQZSJWjmFzjFhnRLknxk/HnNlqzQS5Hw/s=",
   "js/engine/tracker.js": "sha256-5ePwCnJ+LyI8sXGDP5qmuw4bJ4hQjtOJ9+h6UTDDPzI=",
   "js/engine/tuner.js": "sha256-3JGvSmBptyJZmlbBV/KmoYTIGIsV2g8OBnq1Z5e4o0c=",
-  "js/main.js": "sha256-orbP1qDM3BbsxyPNP+llm/rO3I45o9inV6Fab7XGjdA=",
+  "js/main.js": "sha256-+OyKX5PAX7/kbqG1GsP4LdPVUxCt5ZbwzzIikW9aJ/k=",
   "js/offline.js": "sha256-rTtyFRlXx/V3jEn8lqtL2QPxyMMDUSlJws5Diomcj/U=",
   "js/settings.js": "sha256-79i4cQzL/W44xBdWhPq0GU6xYTb/R2ZGJYigXvm6o5U=",
   "js/ui/drone-cards.js": "sha256-6kom9WbZm+N7lJwf/rOKFO8DWNtwwTtIU4JP4uQ87xk=",
-  "js/ui/pitch-line.js": "sha256-I4yyl8XftzNbIejmNI6nldtmF9dHIwKKVUoClxBGaxY=",
-  "js/ui/screen.js": "sha256-C8osG3kHZizo6ddyMq37EtF/S4eGGTFB/6c+2UNEDvA=",
+  "js/ui/pitch-line.js": "sha256-cY87sIZm5xhhQpSScvDRFRhnvMXL5xkhqWWf58rd7aw=",
+  "js/ui/screen.js": "sha256-d9zFFfoMmhEzqvw6N1ktur2UaaM16M/aTbBuYG7AZ4A=",
   "js/ui/sheet.js": "sha256-Yt5UFB1HArGulOjiRsMK+4bubWhkki2uCYqerQCPeFc="
 };
 /* end */

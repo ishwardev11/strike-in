@@ -296,7 +296,7 @@ function setLowA(value) {
   if (offer?.drift) withdraw();
   // Notes already played have not changed, only what they are measured against.
   for (const note of SCALE) played[id].shift(note.id, by);
-  screen.shift(by);
+  screen.shift(() => by);
   cards.shift(by);
   mic.configure(config());
   lowAHint = learned = null;
@@ -312,8 +312,7 @@ function setScale(next) {
   scale[id] = next;
   save(`scale.${id}`, next);
   SCALE.forEach((note, i) => played[id].shift(note.id, by[i]));
-  const showing = SCALE.findIndex((s) => s.id === screen.reading?.noteId);
-  if (showing >= 0) screen.shift(by[showing]);
+  screen.shift((id) => by[SCALE.findIndex((s) => s.id === id)] ?? 0);
   mic.configure(config());
   showScale();
   paint();
