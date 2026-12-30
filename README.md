@@ -11,7 +11,7 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 
 ## Decisions
 - Chromium browsers only: Chrome, Brave, Samsung Internet.
-- Clipped sound is ignored and shown as OVERLOAD. The last reading is held.
+- Badly clipped sound (over 2% of samples) is ignored and shown as OVERLOAD. The last reading is held. Lighter clipping does not move the pitch, so it is read.
 - The detector searches the full range, then refuses pitches outside the mode. Searching
   only the mode's range would misread a tenor drone as a bass drone.
 - The hold time is the longer of 100 ms, or 50 ms plus the analysis window.

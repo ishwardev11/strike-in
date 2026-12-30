@@ -9,7 +9,9 @@ import { LowACalibrator } from './calibrator.js';
 const QUIET_DB = -55;
 const MIN_CLARITY = 0.85;
 const CLIP_LEVEL = 0.99;
-const CLIP_SHARE = 0.002; // share of samples at full scale that spoils a frame
+// Share of samples at full scale that is refused. Less than this does not move the
+// pitch: checked on real pipes and on tones clipped on purpose.
+const CLIP_SHARE = 0.02;
 const HIGHPASS_HZ = 60;   // removes handling rumble
 const SWITCH_CENTS = 8;   // stops the name flickering halfway between two notes
 

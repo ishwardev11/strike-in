@@ -94,6 +94,13 @@ test('the steadiest three seconds are used when the start is unsteady', () => {
   assert.ok(result.spread <= 6);
 });
 
+test('a squeak before the note does not end the listening', () => {
+  const gap = new Float32Array(sampleRate);
+  const result = calibrate(join(tone({ hz: 471, sampleRate, seconds: 0.4 }), gap, tone({ hz: 480, sampleRate, seconds: 4 })));
+  assert.equal(result.phase, 'done');
+  assert.ok(Math.abs(result.hz - 480) <= 0.1);
+});
+
 test('low A is refused when it should be', () => {
   const quiet = new Float32Array(sampleRate * 13);
   const reason = (audio, config) => { const r = calibrate(audio, config); assert.equal(r.phase, 'failed'); return r.reason; };

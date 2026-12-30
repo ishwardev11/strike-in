@@ -20,6 +20,7 @@ export class LowACalibrator {
     this.divisor = divisor;
     this.begun = null;
     this.since = null;
+    this.broke = null; // why the last attempt ended early
     this.values = [];  // [time, low A] for the newest three seconds
     this.best = null;  // { hz, spread } of the steadiest three seconds so far
     this.run = 0;
@@ -46,7 +47,7 @@ export class LowACalibrator {
       this.run = near ? this.run + 1 : 0;
       if (this.run >= START_FRAMES) { this.since = this.lastNear = time; }
       else if (time - this.begun > WAIT_SEC) {
-        return this.#fail(this.overload > 10 ? 'overload' : this.other > 10 ? 'wrong-note' : 'nothing');
+        return this.#fail(this.broke ?? (this.overload > 10 ? 'overload' : this.other > 10 ? 'wrong-note' : 'nothing'));
       }
       return this.state;
     }
@@ -55,7 +56,15 @@ export class LowACalibrator {
       this.lastNear = time;
       if (time - this.since >= SETTLE_SEC) this.#take(time, lowA);
     } else if (time - this.lastNear > GAP_SEC) {
-      return this.best ? this.#finish() : this.#fail(status === 'overload' ? 'overload' : 'stopped');
+      if (this.best) return this.#finish();
+      // A squeak or a false start: wait for a proper note.
+      this.broke = status === 'overload' ? 'overload' : 'stopped';
+      this.begun = time;
+      this.since = null;
+      this.run = 0;
+      this.values = [];
+      this.state = { phase: 'waiting', progress: 0 };
+      return this.state;
     }
     const heard = time - this.since - SETTLE_SEC;
     if (this.best && (this.best.spread <= GOOD_SPREAD_CENTS || heard >= LONGEST_SEC)) return this.#finish();
