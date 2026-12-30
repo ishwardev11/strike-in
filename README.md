@@ -17,7 +17,7 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - The hold time is the longer of 100 ms, or 50 ms plus the analysis window.
 - Every note and drone is shown against low A: with low A at 480, each one reads 480 when it
   is in tune. The engine works in true frequencies and converts only for display.
-- Low A is always written at pipe chanter pitch (465 to 490), also for the practice chanter.
+- Low A is always written at pipe chanter pitch: 465 to 490, or 440 to 490 for the practice chanter.
 - Colour is used only for tuning: red, amber, then green. The words SHARP, FLAT and IN TUNE
   and the position of the line say the same without colour.
 - "Set from my low A" takes the median of the steadiest 3 seconds (listening for up to 6), refuses a spread above 15 cents, and asks before using it.

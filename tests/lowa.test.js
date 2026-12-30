@@ -80,6 +80,14 @@ test('practice chanter and drone modes learn from the right chanter', () => {
   for (const mode of ['tenor', 'bass']) assert.ok(Math.abs(calibrate(tone({ hz: 482, sampleRate, seconds: 4 }), { mode }).hz - 482) <= 0.1);
 });
 
+test('a flat practice chanter can be learned and names its notes correctly', () => {
+  assert.equal(calibrate(tone({ hz: 228.1, sampleRate, seconds: 4 }), { mode: 'practice' }).phase, 'done');
+  for (const target of buildTargets('practice', 456.2)) {
+    const last = run(new TunerEngine({ sampleRate, mode: 'practice', lowA: 456.2 }), tone({ hz: target.hz, sampleRate, seconds: 0.6 })).at(-1);
+    assert.equal(last.note, target.name);
+  }
+});
+
 test('normal blowing is accepted and its middle value used', () => {
   const result = calibrate(wobble({ hz: 480, sampleRate, seconds: 7, centsAt: (t) => 4 * Math.sin(2 * Math.PI * 0.8 * t) }));
   assert.equal(result.phase, 'done');

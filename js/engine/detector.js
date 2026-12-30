@@ -11,6 +11,11 @@ export const SEARCH_MAX_HZ = 1250;
 // Lower risks low A reading as high A; higher risks the reverse.
 // 0.9 was chosen on real pipes: drones behind high A pull its own peak down.
 const PEAK_RATIO = 0.9;
+// Drones behind the chanter add longer repeats of their own. A chanter note is believed
+// when its peak reaches CHANTER_RATIO of the best one, and is read an octave up when the
+// peak there is nearly as good: the drones also strengthen low A underneath high A.
+const CHANTER_RATIO = 0.84;
+const OCTAVE_RATIO = 0.87;
 
 class FFT {
   constructor(size) {
@@ -67,8 +72,11 @@ export class PitchDetector {
     this.nsdf = new Float64Array(this.measureLag + 2);
   }
 
-  /** Returns { hz, clarity } or null. Clarity is 1 for a perfectly repeating wave. */
-  detect(x) {
+  /**
+   * Returns { hz, clarity } or null. Clarity is 1 for a perfectly repeating wave.
+   * `chanter` is the range { min, max } to look for a chanter in behind drones, or null.
+   */
+  detect(x, chanter = null) {
     const { re, im, fft, nsdf, windowSize: n, minLag, maxLag } = this;
     re.fill(0); im.fill(0);
     let mean = 0;
@@ -102,7 +110,7 @@ export class PitchDetector {
         if (peak.value > best) best = peak.value;
       }
     }
-    const first = peaks.find((p) => p.value >= PEAK_RATIO * best);
+    const first = (chanter && this.#behindDrones(peaks, best, chanter)) ?? peaks.find((p) => p.value >= PEAK_RATIO * best);
     if (!first) return null;
 
     // Measure across as many whole periods as fit: any error is divided by
@@ -116,6 +124,13 @@ export class PitchDetector {
       period = peak.lag / count;
     }
     return { hz: this.sampleRate / period, clarity: Math.min(1, first.value) };
+  }
+
+  #behindDrones(peaks, best, { min, max }) {
+    const inside = peaks.filter((p) => p.lag >= this.sampleRate / max && p.lag <= this.sampleRate / min);
+    const top = inside.reduce((a, b) => (a && a.value >= b.value ? a : b), null);
+    if (!top || top.value < CHANTER_RATIO * best) return null;
+    return inside.find((p) => p.value >= OCTAVE_RATIO * top.value && Math.abs(top.lag / p.lag - 2) < 0.06) ?? top;
   }
 
   #climb(centre, reach) {

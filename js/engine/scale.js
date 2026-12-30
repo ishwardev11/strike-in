@@ -1,14 +1,15 @@
 // Modes, scale ratios and note matching. No browser code in this folder.
 //
 // Pipers read every note against low A, so low A is always written the way it
-// sounds on the pipe chanter (465 to 490). `refDivisor` is how many times lower
-// the mode really sounds: the practice chanter and tenor are one octave down.
+// sounds on the pipe chanter: 465 to 490, or from 440 for practice chanters, which are
+// often flatter. `refDivisor` is how many times lower the mode really sounds: the
+// practice chanter and tenor are one octave down.
 
 export const MODES = {
   // `voiceHz` turns down everything lower before the pitch is found. The chanter is rich
   // in high harmonics and the drones are not, so it is heard with all three drones going.
   pipe:     { label: 'Pipe chanter',     voiceHz: 1000, windowSec: 0.043, hopSec: 0.02, refDivisor: 1, lowA: { min: 465, max: 490, default: 480 } },
-  practice: { label: 'Practice chanter', windowSec: 0.064, hopSec: 0.02, refDivisor: 2, lowA: { min: 465, max: 490, default: 480 } },
+  practice: { label: 'Practice chanter', windowSec: 0.064, hopSec: 0.02, refDivisor: 2, lowA: { min: 440, max: 490, default: 480 } },
   // Drone targets come from the pipe chanter's low A.
   tenor:    { label: 'Tenor drone',      windowSec: 0.085, hopSec: 0.02, refDivisor: 2, drone: true },
   bass:     { label: 'Bass drone',       windowSec: 0.170, hopSec: 0.04, refDivisor: 4, drone: true },

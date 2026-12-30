@@ -8,6 +8,7 @@ import { LowACalibrator } from './calibrator.js';
 
 const QUIET_DB = -55;
 const MIN_CLARITY = 0.85;
+const MIN_CLARITY_DRONES = 0.75; // the pipe chanter, which may have drones behind it
 const HIGHPASS_HZ = 60;   // removes handling rumble
 const SWITCH_CENTS = 8;   // stops the name flickering halfway between two notes
 
@@ -122,8 +123,8 @@ export class TunerEngine {
     // the pipe, and distortion does not move the pitch.
     if (levelDb < QUIET_DB) status = 'quiet';
     else {
-      heard = this.detector.detect(this.voiced);
-      if (!heard || heard.clarity < MIN_CLARITY) status = 'unclear';
+      heard = this.detector.detect(this.voiced, this.voice ? this.range : null);
+      if (!heard || heard.clarity < (this.voice ? MIN_CLARITY_DRONES : MIN_CLARITY)) status = 'unclear';
       else if (heard.hz < this.range.min || heard.hz > this.range.max) status = 'out-of-range';
     }
 
