@@ -12,8 +12,9 @@ const HELD_AFTER_SEC = 0.4;
 const UNDO_MS = 6000;
 const TOLERANCES = [2, 4, 5, 10];
 const MOST_OFFSET = 40;          // cents a note can be moved by hand
+const LOW_A_JUMP = 5;            // hertz, while + or - is held
 const QUICK_PITCHES = [466, 470, 480, 484];
-const LOW_A_HINT = 'Every note and drone is tuned to this number. 466 is concert B flat.';
+const LOW_A_HINT = 'Every note and drone is tuned to this number. 466 is concert B flat. Hold + or \u2212 to jump by 5.';
 const LOW_A_FAILED = {
   unsteady: 'That was too unsteady to use. Blow steadily and try again.',
   stopped: 'The sound stopped too soon. Hold low A for about 4 seconds.',
@@ -306,6 +307,17 @@ function onCalibration(state) {
   showLowA();
 }
 
+/** Moves low A by `step`, staying in range. */
+function stepLowA(step) {
+  const { min, max } = MODES[chanter()].lowA;
+  endCalibration(null);
+  setLowA(Math.min(max, Math.max(min, lowA[chanter()] + step)));
+}
+/** Moves low A to the next multiple of LOW_A_JUMP. */
+function jumpLowA(up) {
+  const at = lowA[chanter()] / LOW_A_JUMP;
+  stepLowA((up ? Math.floor(at) + 1 : Math.ceil(at) - 1) * LOW_A_JUMP - lowA[chanter()]);
+}
 function showLowA() {
   if (openView !== 'lowA') return;
   const value = lowA[chanter()], button = $('listen');
@@ -410,11 +422,8 @@ $('body').onclick = (e) => {
     setScale({ ratioChoice: { ...ratioChoice, [d.for]: Number(d.ratio) }, offsets });
   } else if (d.move) { if (!repeated) moveNote(d.for, Number(d.move)); }
   else if ('usual' in d) setScale(usualScale());
-  else if (d.step) {
-    const { min, max } = MODES[chanter()].lowA;
-    endCalibration(null);
-    setLowA(Math.min(max, Math.max(min, lowA[chanter()] + Number(d.step))));
-  } else if (d.hz) { endCalibration(null); setLowA(Number(d.hz)); }
+  else if (d.step) { if (!repeated) stepLowA(Number(d.step)); }
+  else if (d.hz) { endCalibration(null); setLowA(Number(d.hz)); }
   else if ('listen' in d && learned !== null) {
     const hz = learned;
     setLowA(hz);
@@ -452,18 +461,22 @@ $('body').onclick = (e) => {
   else if ('stop' in d) { wanted = false; if (locked) setLocked(false); sync(); sheet.close(); }
 };
 
-// Holding an adjustment button keeps moving the note.
+// Holding + or - keeps going: a note's adjustment runs quickly, low A jumps slowly enough to stop on.
 let repeatTimer = 0, repeated = false;
 $('body').addEventListener('pointerdown', (e) => {
-  const d = e.target.closest('[data-move]')?.dataset;
+  const d = e.target.closest('[data-move],[data-step]')?.dataset;
   repeated = false;
   if (!d) return;
-  const again = () => { repeated = true; moveNote(d.for, Number(d.move)); repeatTimer = setTimeout(again, 90); };
+  const again = () => {
+    repeated = true;
+    if (d.step) jumpLowA(Number(d.step) > 0); else moveNote(d.for, Number(d.move));
+    repeatTimer = setTimeout(again, d.step ? 600 : 90);
+  };
   clearTimeout(repeatTimer);
   repeatTimer = setTimeout(again, 450);
 });
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => clearTimeout(repeatTimer));
-$('body').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-move]')) e.preventDefault(); });
+$('body').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-move],[data-step]')) e.preventDefault(); });
 $('body').addEventListener('keydown', () => { repeated = false; });
 
 $('body').addEventListener('change', (e) => {
