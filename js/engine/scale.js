@@ -15,9 +15,10 @@ export const MODES = {
   bass:     { label: 'Bass drone',       windowSec: 0.170, hopSec: 0.04, refDivisor: 4, drone: true },
 };
 
-// The first ratio in each list is the default.
+// The first ratio in each list is the default. Low G is 7/8 because every good piper
+// measured played it there, about 27 cents below 8/9.
 export const SCALE = [
-  { id: 'lowG',  name: 'Low G',  ratios: [[8, 9], [7, 8]] },
+  { id: 'lowG',  name: 'Low G',  ratios: [[7, 8], [8, 9]] },
   { id: 'lowA',  name: 'Low A',  ratios: [[1, 1]] },
   { id: 'b',     name: 'B',      ratios: [[9, 8]] },
   { id: 'c',     name: 'C',      ratios: [[5, 4]] },

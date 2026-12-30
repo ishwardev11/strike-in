@@ -1,4 +1,4 @@
-import { MODES, SCALE, asLowA, centsBetween } from './engine/scale.js';
+import { MODES, SCALE, asLowA, buildTargets, centsBetween } from './engine/scale.js';
 import { AUTO } from './engine/tuner.js';
 import { Microphone } from './audio/microphone.js';
 import { toWav } from './audio/wav.js';
@@ -11,6 +11,7 @@ const RECORD_SECONDS = 10;
 const HELD_AFTER_SEC = 0.4;
 const UNDO_MS = 6000;
 const TOLERANCES = [2, 4, 5, 10];
+const MOST_OFFSET = 40;          // cents a note can be moved by hand
 const QUICK_PITCHES = [466, 470, 480, 484];
 const LOW_A_HINT = 'Every note and drone is tuned to this number. 466 is concert B flat.';
 const LOW_A_FAILED = {
@@ -27,10 +28,15 @@ let mode = load('listenFor', (v) => Object.hasOwn(CHOICES, v), AUTO);
 let instrument = mode === AUTO ? 'pipe' : mode; // what is on screen; in automatic, the last one heard
 let tolerance = load('tolerance', (v) => TOLERANCES.includes(v), 5);
 let light = load('light', (v) => typeof v === 'boolean', false);
-const lowA = {}, last = {};      // by chanter; `last` holds cents for each note
+const usualScale = () => ({ ratioChoice: {}, offsets: {} });
+const scaleAllowed = (v) => Boolean(v?.ratioChoice && v.offsets)
+  && Object.entries(v.ratioChoice).every(([id, i]) => SCALE.find((s) => s.id === id)?.ratios[i])
+  && Object.entries(v.offsets).every(([id, c]) => id !== 'lowA' && SCALE.some((s) => s.id === id) && Number.isInteger(c) && Math.abs(c) <= MOST_OFFSET);
+const lowA = {}, scale = {}, last = {}; // by chanter; `last` holds cents for each note
 for (const id of chanters) {
   const { min, max, default: usual } = MODES[id].lowA;
   lowA[id] = load(`lowA.${id}`, (v) => v >= min && v <= max, usual);
+  scale[id] = load(`scale.${id}`, scaleAllowed, usualScale());
   last[id] = SCALE.map(() => null);
 }
 let pinned = null, locked = false, undo = null;
@@ -46,7 +52,7 @@ let status = 'quiet', liveAt = -1, calibrating = null, wake = null;
 const drone = () => Boolean(MODES[instrument].drone);
 /** Drones are tuned to the pipe chanter's low A. */
 const chanter = () => (drone() ? 'pipe' : instrument);
-const config = () => ({ mode, lowA: lowA[chanter()], pinned });
+const config = () => ({ mode, lowA: lowA[chanter()], scale: scale[chanter()], pinned });
 const now = () => performance.now() / 1000;
 const noteName = (id) => SCALE.find((s) => s.id === id).name;
 
@@ -231,6 +237,35 @@ function setLowA(value) {
   showState();
 }
 
+/** Moves where notes should sit. Notes already played are measured again against the new places. */
+function setScale(next) {
+  const id = chanter();
+  const before = buildTargets(id, lowA[id], scale[id]), after = buildTargets(id, lowA[id], next);
+  const by = before.map((t, i) => centsBetween(t.hz, after[i].hz));
+  scale[id] = next;
+  save(`scale.${id}`, next);
+  last[id] = last[id].map((c, i) => (c === null ? null : c + by[i]));
+  const showing = SCALE.findIndex((s) => s.id === screen.reading?.noteId);
+  if (showing >= 0) screen.shift(by[showing]);
+  mic.configure(config());
+  showScale();
+  paint();
+}
+function moveNote(note, by) {
+  const { ratioChoice, offsets } = scale[chanter()];
+  const to = Math.max(-MOST_OFFSET, Math.min(MOST_OFFSET, (offsets[note] ?? 0) + by));
+  if (to !== (offsets[note] ?? 0)) setScale({ ratioChoice, offsets: { ...offsets, [note]: to } });
+}
+const scaleChanged = () => { const s = scale[chanter()]; return [...Object.values(s.ratioChoice), ...Object.values(s.offsets)].some((v) => v !== 0); };
+
+function showScale() {
+  if (openView !== 'scale') return;
+  const { ratioChoice, offsets } = scale[chanter()];
+  for (const b of $('body').querySelectorAll('[data-ratio]')) b.setAttribute('aria-checked', (ratioChoice[b.dataset.for] ?? 0) === Number(b.dataset.ratio));
+  for (const { id } of SCALE) if (id !== 'lowA') put($(`o-${id}`), signed(offsets[id] ?? 0));
+  $('usual').disabled = !scaleChanged();
+}
+
 function setTheme() {
   document.documentElement.classList.toggle('light', light);
   document.querySelector('meta[name=theme-color]').content = light ? '#ffffff' : '#0a0f16';
@@ -309,7 +344,14 @@ const VIEWS = {
     SCALE.toReversed().map(({ id, name }) => `<button class="item" data-pin="${id}" aria-pressed="${pinned === id}"><span>${name} <small>${pinned === id ? 'Pinned' : ''}</small></span><span class="num" id="v-${id}"></span></button>`).join('')
     }<button class="wide quiet" data-reset>${undo ? 'Undo reset' : 'Reset readings'}</button>`, showNoteValues],
 
-  settings: ['Settings', () => `<fieldset><legend>In tune within (cents)</legend>${choices('In tune within, in cents', TOLERANCES.map((x) => [x, x]), tolerance)}</fieldset>
+  scale: ['Scale', () => `<p class="p">${MODES[chanter()].label}, measured from low A.</p>${
+    SCALE.filter((s) => s.ratios.length > 1).map(({ id, name, ratios }) => `<fieldset><legend>${name}</legend><div class="seg" role="radiogroup" aria-label="${name}">${
+      ratios.map(([n, d], i) => { const by = Math.round(centsBetween(n / d, ratios[0][0] / ratios[0][1])); return `<button role="radio" data-for="${id}" data-ratio="${i}">${n}/${d}<small>${i ? `${signed(by)} cents` : 'Usual'}</small></button>`; }).join('')}</div></fieldset>`).join('')
+    }<h3>Your own adjustments</h3><p class="p">In cents. At \u221216, the note is in tune when it\u2019s 16 cents flatter than usual. Hold a button to move faster.</p>${
+    SCALE.toReversed().filter((s) => s.id !== 'lowA').map(({ id, name }) => `<div class="adjust"><span>${name}</span><button data-move="-1" data-for="${id}" aria-label="${name}, 1 cent flatter">\u2212</button><output class="num" id="o-${id}"></output><button data-move="1" data-for="${id}" aria-label="${name}, 1 cent sharper">+</button></div>`).join('')
+    }<button class="wide quiet" id="usual" data-usual>Use the usual scale</button>`, showScale],
+
+  settings: ['Settings', () => `<button class="item" data-view="scale"><span>Scale</span><small>${scaleChanged() ? 'Changed' : 'Usual'}</small></button><fieldset><legend>In tune within (cents)</legend>${choices('In tune within, in cents', TOLERANCES.map((x) => [x, x]), tolerance)}</fieldset>
     <fieldset><legend>Screen</legend>${choices('Screen', [[false, 'Dark'], [true, 'Outdoor']], light)}</fieldset>
     <fieldset><legend>Microphone</legend><p class="p">${microphoneText()}</p>${listening
       ? `<button class="wide quiet" data-record ${recording ? 'disabled' : ''}>${recording ? 'Recording. Keep playing' : `Save a ${RECORD_SECONDS}-second test recording`}</button><button class="wide quiet" data-stop>Stop listening</button>` : ''}</fieldset>
@@ -362,6 +404,12 @@ $('body').onclick = (e) => {
   if (!button) return;
   const d = button.dataset;
   if (d.mode) { setMode(d.mode); render(); sheet.close(); }
+  else if (d.view) { openView = d.view; render(); $('body').scrollTop = 0; sheet.open($('settings')); }
+  else if (d.ratio) {
+    const { ratioChoice, offsets } = scale[chanter()];
+    setScale({ ratioChoice: { ...ratioChoice, [d.for]: Number(d.ratio) }, offsets });
+  } else if (d.move) { if (!repeated) moveNote(d.for, Number(d.move)); }
+  else if ('usual' in d) setScale(usualScale());
   else if (d.step) {
     const { min, max } = MODES[chanter()].lowA;
     endCalibration(null);
@@ -403,6 +451,21 @@ $('body').onclick = (e) => {
   } else if ('record' in d) { recording = true; mic.record(RECORD_SECONDS); render(); }
   else if ('stop' in d) { wanted = false; if (locked) setLocked(false); sync(); sheet.close(); }
 };
+
+// Holding an adjustment button keeps moving the note.
+let repeatTimer = 0, repeated = false;
+$('body').addEventListener('pointerdown', (e) => {
+  const d = e.target.closest('[data-move]')?.dataset;
+  repeated = false;
+  if (!d) return;
+  const again = () => { repeated = true; moveNote(d.for, Number(d.move)); repeatTimer = setTimeout(again, 90); };
+  clearTimeout(repeatTimer);
+  repeatTimer = setTimeout(again, 450);
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => clearTimeout(repeatTimer));
+$('body').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-move]')) e.preventDefault(); });
+$('body').addEventListener('keydown', () => { repeated = false; });
+
 $('body').addEventListener('change', (e) => {
   if (e.target.id !== 'aOut') return;
   endCalibration(null);

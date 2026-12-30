@@ -87,6 +87,10 @@ h2{font-size:1.75rem;letter-spacing:-.01em;line-height:1.2}
 fieldset{border:0;padding:0;margin:8px 0 20px}legend{font-weight:600;padding:0;margin-bottom:8px}
 .quick{margin-bottom:12px}.seg{display:flex;gap:8px}.seg button{flex:1;border-radius:10px;font-size:1.25rem;background:var(--key)}
 .seg [aria-checked=true],:root.light .seg [aria-checked=true]{background:var(--fg);color:var(--bg);font-weight:700}
+.seg button:has(small){padding:8px 4px;line-height:1.15}.seg small{display:block;font-size:1.0625rem;font-weight:500}
+.adjust{display:grid;grid-template-columns:1fr 60px 68px 60px;align-items:center;min-height:60px;font-size:1.3125rem;border-bottom:1px solid var(--line)}
+.adjust button{height:50px;border-radius:12px;background:var(--key);font-size:1.5rem}.adjust output{text-align:center;font-weight:700}
+h3{font-size:1.3125rem;font-weight:700;margin:8px 0 0}
 .p{color:var(--dim);margin:4px 0 12px}
 #aHint.strong{color:var(--fg);font-weight:600}
 .listen{position:relative;overflow:hidden}.listen i{position:absolute;inset:0;background:var(--dim);transform:scaleX(0);transform-origin:left}.listen span{position:relative}

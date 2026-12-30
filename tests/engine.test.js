@@ -65,12 +65,12 @@ test('very loud, distorted sound is still read correctly', () => {
 });
 
 test('scale matches the specified table, options and offsets', () => {
-  const table = [426.7, 480, 540, 600, 640, 720, 800, 840, 960];
+  const table = [420, 480, 540, 600, 640, 720, 800, 840, 960];
   buildTargets('pipe', 480).forEach((t, i) => assert.ok(Math.abs(t.hz - table[i]) < 0.05, t.name));
   assert.equal(SCALE.length, 9);
   const custom = buildTargets('pipe', 480, { ratioChoice: { lowG: 1, d: 1, highG: 2 }, offsets: { b: 10 } });
   const hz = Object.fromEntries(custom.map((t) => [t.id, t.hz]));
-  assert.equal(hz.lowG, 420);
+  assert.ok(Math.abs(hz.lowG - 426.667) < 0.01);
   assert.equal(hz.d, 648);
   assert.equal(hz.highG, 864);
   assert.ok(Math.abs(centsBetween(hz.b, 540) - 10) < 1e-9);

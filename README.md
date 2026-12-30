@@ -18,6 +18,9 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - Every note and drone is shown against low A: with low A at 480, each one reads 480 when it
   is in tune. The engine works in true frequencies and converts only for display.
 - Low A is always written at pipe chanter pitch: 465 to 490, or 440 to 490 for the practice chanter.
+- The usual scale is 7/8, 1, 9/8, 5/4, 4/3, 3/2, 5/3, 7/4, 2. Low G is 7/8, not 8/9, because all the
+  good pipers measured played it there. Low G, D and high G have other choices, and every note
+  except low A can be moved by up to 40 cents. Each chanter keeps its own scale.
 - Colour is used only for tuning: red, amber, then green. The words SHARP, FLAT and IN TUNE
   and the position of the line say the same without colour.
 - "Set from my low A" takes the median of the steadiest 3 seconds (listening for up to 6), refuses a spread above 15 cents, and asks before using it.
