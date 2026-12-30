@@ -7,9 +7,12 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - `js/engine/` pitch engine, no browser code
 - `js/audio/` microphone, audio thread and worker
 - `js/ui/` main screen, pitch line and sheets
+- `js/offline.js`, `sw.js` saving the app on the phone, new versions, installing
+- `npm run stamp` lists the app's files in `sw.js`. Run it after any change to the app; a test fails if it was forgotten
 - `fonts/` Barlow Condensed, SIL Open Font License (`fonts/OFL.txt`)
 
 ## Decisions
+- The app opens from the phone, not the internet. A new version is fetched in the background and used at once if nobody is tuning, otherwise when the tuner is next idle. Each file is checked against its fingerprint, so versions never mix.
 - Chromium browsers only: Chrome, Brave, Samsung Internet.
 - Loud, clipped sound is read like any other, with no warning. Pipers tune with the phone right against the pipe, and clipping does not move the pitch.
 - The detector searches the full range, then refuses pitches outside the mode. Searching

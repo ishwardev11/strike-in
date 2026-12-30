@@ -4,6 +4,7 @@ import { Microphone } from './audio/microphone.js';
 import { toWav } from './audio/wav.js';
 import { createScreen, put, signed, centWord } from './ui/screen.js';
 import { createSheet } from './ui/sheet.js';
+import { createOffline } from './offline.js';
 import { load, save } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -337,8 +338,17 @@ function showLowA() {
 let openView = null;
 const sheet = createSheet({
   sheet: $('sheet'), scrim: $('scrim'), grab: $('grab'), done: $('done'), behind: $('main'), title: $('title'),
-  onHidden() { endCalibration(null); openView = null; lowAHint = learned = null; },
+  onHidden() { endCalibration(null); openView = null; lowAHint = learned = null; offline.updateIfIdle(); },
 });
+const offline = createOffline({
+  // Never while the player is tuning, choosing something, or has readings to look at.
+  idle: () => !wanted && !busy && !openView && Object.values(last).every((notes) => notes.every((c) => c === null)),
+  onChange: () => refresh('settings'),
+});
+async function showVersion() {
+  const version = await offline.version().catch(() => '');
+  if (version && $('version')) put($('version'), `Version ${version}`);
+}
 const choices = (name, items, chosen) => `<div class="seg" role="radiogroup" aria-label="${name}">${
   items.map(([value, text]) => `<button role="radio" aria-checked="${value === chosen}" data-${name === 'Screen' ? 'light' : 'tolerance'}="${value}">${text}</button>`).join('')}</div>`;
 
@@ -367,13 +377,17 @@ const VIEWS = {
     <fieldset><legend>Screen</legend>${choices('Screen', [[false, 'Dark'], [true, 'Outdoor']], light)}</fieldset>
     <fieldset><legend>Microphone</legend><p class="p">${microphoneText()}</p>${listening
       ? `<button class="wide quiet" data-record ${recording ? 'disabled' : ''}>${recording ? 'Recording. Keep playing' : `Save a ${RECORD_SECONDS}-second test recording`}</button><button class="wide quiet" data-stop>Stop listening</button>` : ''}</fieldset>
-    <p class="p num">${screenText()}</p>`],
+    <fieldset><legend>App</legend><p class="p">${appText()}</p>${
+      offline.updateReady ? '<button class="wide" data-update>Update to the new version</button>' : ''}${
+      offline.canInstall ? '<button class="wide" data-install>Install on this phone</button>' : ''}<p class="p" id="version"></p></fieldset>`, showVersion],
 };
 
 /** For working out layout faults from a screenshot. */
-function screenText() {
-  const main = $('main').offsetHeight, seen = Math.round(visualViewport?.height ?? 0);
-  return `Screen ${innerWidth} x ${innerHeight}, layout ${main}, visible ${seen}`;
+function appText() {
+  const kept = offline.saved ? 'Saved on this phone. It works without internet.'
+    : offline.failed ? 'This browser couldn\u2019t save the app, so it needs internet to open.' : 'Saving the app so it works without internet.';
+  const how = offline.installed || offline.canInstall ? '' : ' To put it on your home screen, open the browser\u2019s menu and choose Install app or Add to Home screen.';
+  return kept + how;
 }
 
 function microphoneText() {
@@ -458,6 +472,8 @@ $('body').onclick = (e) => {
     render(`[data-light="${light}"]`);
     paint();
   } else if ('record' in d) { recording = true; mic.record(RECORD_SECONDS); render(); }
+  else if ('update' in d) offline.update();
+  else if ('install' in d) offline.install();
   else if ('stop' in d) { wanted = false; if (locked) setLocked(false); sync(); sheet.close(); }
 };
 

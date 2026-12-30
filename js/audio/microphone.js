@@ -7,7 +7,9 @@ const PROCESSING = {
 };
 
 const ERRORS = {
-  NotAllowedError: 'Microphone access is blocked. Tap the icon beside the web address, allow the microphone, then press Start again.',
+  NotAllowedError: matchMedia('(display-mode: standalone)').matches
+    ? 'Microphone access is blocked. Press and hold the Strike In icon on your home screen, open App info or Site settings, allow the microphone, then press Start again.'
+    : 'Microphone access is blocked. Tap the icon beside the web address, allow the microphone, then press Start again.',
   NotFoundError: 'No microphone was found on this device.',
   NotReadableError: 'The microphone is in use by another app or a call. Close it, then press Start again.',
 };

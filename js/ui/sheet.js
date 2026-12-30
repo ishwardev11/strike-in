@@ -7,6 +7,7 @@ export function createSheet({ sheet, scrim, grab, done, behind, title, onHidden 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let shown = false, opener = null, frame = 0, drag = null;
   let y = 0, velocity = 0, height = 0;
+  let back = null; // the phone's Back button closes the sheet, not the app
 
   function place() {
     const share = Math.max(0, Math.min(1, 1 - y / height));
@@ -23,7 +24,7 @@ export function createSheet({ sheet, scrim, grab, done, behind, title, onHidden 
     let then = performance.now();
     const w = 2 * Math.PI / RESPONSE_SEC;
     frame = requestAnimationFrame(function step(now) {
-      const dt = Math.min(0.05, (now - then) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - then) / 1000)); // a late frame can carry an earlier time
       then = now;
       const d = y - to, c = velocity + w * d, e = Math.exp(-w * dt);
       y = to + (d + c * dt) * e;
@@ -44,6 +45,10 @@ export function createSheet({ sheet, scrim, grab, done, behind, title, onHidden 
     if (shown) y = Math.min(y, height);
     else { y = height; velocity = 0; place(); }
     shown = true;
+    if (!back && window.CloseWatcher) {
+      back = new CloseWatcher();
+      back.onclose = () => { back = null; close(); };
+    }
     sheet.style.visibility = 'visible';
     scrim.style.pointerEvents = 'auto';
     behind.inert = true;
@@ -52,6 +57,8 @@ export function createSheet({ sheet, scrim, grab, done, behind, title, onHidden 
   }
 
   function close(from = velocity) {
+    back?.destroy();
+    back = null;
     scrim.style.pointerEvents = 'none';
     behind.inert = false;
     opener?.focus({ preventScroll: true });
@@ -86,7 +93,7 @@ export function createSheet({ sheet, scrim, grab, done, behind, title, onHidden 
   grab.addEventListener('pointercancel', drop);
   done.addEventListener('click', () => close());
   scrim.addEventListener('click', () => close());
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown) close(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown && !window.CloseWatcher) close(); });
   addEventListener('resize', () => { if (shown) height = sheet.offsetHeight; });
 
   return { open, close };
