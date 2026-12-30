@@ -18,7 +18,6 @@ const LOW_A_FAILED = {
   stopped: 'The sound stopped too soon. Hold low A for about 4 seconds.',
   nothing: 'No low A was heard. Move closer and try again.',
   'wrong-note': 'That didn\u2019t sound like low A. Play low A and try again.',
-  overload: 'OVERLOAD: move the phone further away and try again.',
 };
 
 /* ---------- State ---------- */
@@ -128,7 +127,6 @@ function showReading(reading) {
 const screen = createScreen();
 
 function statusText() {
-  if (status === 'overload') return 'OVERLOAD: move the phone away';
   if (status === 'quiet') return 'Too quiet to read';
   if (status === 'unclear') return 'No clear note';
   if (status === 'out-of-range') return pinned ? `Waiting for ${noteName(pinned)}` : mode === AUTO ? 'Not a chanter or drone' : `Not a ${MODES[mode].label.toLowerCase()}`;

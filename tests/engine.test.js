@@ -48,14 +48,20 @@ test('a drone in the wrong mode is refused, not misread by an octave', () => {
   }
 });
 
-test('clipped sound is ignored and the last reading is held', () => {
+test('very loud, distorted sound is still read correctly', () => {
   const sampleRate = 48000;
-  const clipped = tone({ hz: 600, sampleRate, seconds: 0.5, rms: 0.9 }).map((v) => Math.max(-1, Math.min(1, v)));
-  const alone = run(new TunerEngine({ sampleRate }), clipped);
-  assert.ok(alone.every((r) => r.hz === null && r.status === 'overload'));
-  const after = run(new TunerEngine({ sampleRate }), join(tone({ hz: 480, sampleRate, seconds: 0.5 }), clipped)).at(-1);
-  assert.equal(after.note, 'Low A');
-  assert.equal(after.live, false);
+  const cases = [['pipe', 480, 'Low A'], ['pipe', 720, 'E'], ['pipe', 960, 'High A'], ['tenor', 240, 'Tenor drone'], ['bass', 120, 'Bass drone']];
+  for (const [mode, hz, name] of cases) {
+    for (const timbre of Object.values(TIMBRES)) {
+      for (const rms of [0.9, 5]) { // about half, then nearly all of the sound cut off
+        const loud = tone({ hz, sampleRate, seconds: 0.8, rms, timbre }).map((v) => Math.max(-1, Math.min(1, v)));
+        const last = run(new TunerEngine({ sampleRate, mode }), loud).at(-1);
+        assert.ok(last.live, `${name} at ${rms}`);
+        assert.equal(last.note, name);
+        assert.ok(Math.abs(last.cents) < 1, `${name} at ${rms}: ${last.cents}`);
+      }
+    }
+  }
 });
 
 test('scale matches the specified table, options and offsets', () => {

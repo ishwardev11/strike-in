@@ -8,10 +8,6 @@ import { LowACalibrator } from './calibrator.js';
 
 const QUIET_DB = -55;
 const MIN_CLARITY = 0.85;
-const CLIP_LEVEL = 0.99;
-// Share of samples at full scale that is refused. Less than this does not move the
-// pitch: checked on real pipes and on tones clipped on purpose.
-const CLIP_SHARE = 0.02;
 const HIGHPASS_HZ = 60;   // removes handling rumble
 const SWITCH_CENTS = 8;   // stops the name flickering halfway between two notes
 
@@ -117,16 +113,14 @@ export class TunerEngine {
 
   #analyse() {
     const n = this.raw.length;
-    let sum = 0, clipped = 0;
-    for (let i = 0; i < n; i++) {
-      sum += this.filtered[i] ** 2;
-      if (Math.abs(this.raw[i]) >= CLIP_LEVEL) clipped++;
-    }
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += this.filtered[i] ** 2;
     const levelDb = 10 * Math.log10(sum / n + 1e-12);
 
     let status = 'ok', heard = null;
-    if (clipped > n * CLIP_SHARE) status = 'overload';
-    else if (levelDb < QUIET_DB) status = 'quiet';
+    // Loud, distorted sound is read like any other: pipers hold the phone right against
+    // the pipe, and distortion does not move the pitch.
+    if (levelDb < QUIET_DB) status = 'quiet';
     else {
       heard = this.detector.detect(this.voiced);
       if (!heard || heard.clarity < MIN_CLARITY) status = 'unclear';

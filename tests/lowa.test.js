@@ -94,6 +94,12 @@ test('the steadiest three seconds are used when the start is unsteady', () => {
   assert.ok(result.spread <= 6);
 });
 
+test('low A is learned with the phone right against the chanter', () => {
+  const result = calibrate(tone({ hz: 484, sampleRate, seconds: 4, rms: 2 }).map((v) => Math.max(-1, Math.min(1, v))));
+  assert.equal(result.phase, 'done');
+  assert.ok(Math.abs(result.hz - 484) <= 0.1);
+});
+
 test('a squeak before the note does not end the listening', () => {
   const gap = new Float32Array(sampleRate);
   const result = calibrate(join(tone({ hz: 471, sampleRate, seconds: 0.4 }), gap, tone({ hz: 480, sampleRate, seconds: 4 })));
@@ -112,5 +118,4 @@ test('low A is refused when it should be', () => {
   assert.equal(reason(tone({ hz: 960, sampleRate, seconds: 13 })), 'wrong-note');
   assert.equal(reason(tone({ hz: 540, sampleRate, seconds: 13 })), 'wrong-note');
   assert.equal(reason(tone({ hz: 455, sampleRate, seconds: 4 })), 'outside');
-  assert.equal(reason(tone({ hz: 480, sampleRate, seconds: 13, rms: 0.9 }).map((v) => Math.max(-1, Math.min(1, v)))), 'overload');
 });
