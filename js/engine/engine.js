@@ -60,7 +60,7 @@ export class TunerEngine {
     const size = Math.round(MODES[mode].windowSec * this.sampleRate);
     this.hop = Math.round(MODES[mode].hopSec * this.sampleRate);
     this.detector = new PitchDetector(this.sampleRate, size);
-    this.tracker = new NoteTracker(MODES[mode].windowSec);
+    this.tracker = new NoteTracker(MODES[mode].windowSec, MODES[mode].alone);
     this.raw = new Float32Array(size);
     this.filtered = new Float32Array(size);
     this.filled = 0;

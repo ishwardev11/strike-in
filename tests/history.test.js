@@ -24,7 +24,7 @@ test('a passing misread shows nothing, and steadiness waits for a second of the 
   assert.equal(history.get('d'), null);
   assert.equal(history.get('e'), null);
   play(history, 'e', 30, 2);
-  assert.deepEqual(history.get('e'), { cents: 2, spread: null });
+  assert.deepEqual(history.get('e'), { count: 30, cents: 2, spread: null });
 });
 
 test('moving the tape and holding the note replaces the old readings', () => {

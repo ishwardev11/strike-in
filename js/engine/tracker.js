@@ -9,6 +9,10 @@ const STEADY_CENTS = 35;
 // A sudden jump in clarity means two sounds are blended in one frame. High G on
 // low G is nearly an octave, so the pitch alone moves only a few cents.
 const STEADY_CLARITY = 0.08;
+// A high A that is not a true octave blends into low A more gently: the pitch and the
+// clarity both slip a little, together. Only looked for without drones, which do the same.
+const BLEND_CENTS = 4;
+const BLEND_CLARITY = 0.05;
 const MEDIAN_FRAMES = 7;
 const SETTLED_FRAMES = 3; // the newest frames, clear of whatever sounded before
 
@@ -18,13 +22,16 @@ export function median(values) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-const sameSound = (frame, frames) =>
-  Math.abs(centsBetween(frame.hz, median(frames.map((f) => f.hz)))) <= STEADY_CENTS &&
-  Math.abs(frame.clarity - median(frames.map((f) => f.clarity))) <= STEADY_CLARITY;
+function sameSound(frame, frames, alone) {
+  const moved = Math.abs(centsBetween(frame.hz, median(frames.map((f) => f.hz))));
+  const drop = median(frames.map((f) => f.clarity)) - frame.clarity;
+  return moved <= STEADY_CENTS && Math.abs(drop) <= STEADY_CLARITY && !(alone && moved > BLEND_CENTS && drop > BLEND_CLARITY);
+}
 
 export class NoteTracker {
-  /** A short note colours every frame that overlaps it: its length plus one window. */
-  constructor(windowSec) {
+  /** A short note colours every frame that overlaps it: its length plus one window. `alone`: a chanter with no drones. */
+  constructor(windowSec, alone = false) {
+    this.alone = alone;
     this.holdSec = Math.max(MIN_HOLD_SEC, GRACE_SEC + windowSec);
     this.clear();
   }
@@ -44,7 +51,7 @@ export class NoteTracker {
 
   /** Returns true when the reading is live. */
   push(frame, time) {
-    if (this.frames.length && !sameSound(frame, this.frames)) this.interrupt();
+    if (this.frames.length && !sameSound(frame, this.frames, this.alone)) this.interrupt();
     if (!this.frames.length) this.since = time;
     this.frames.push(frame);
     if (this.frames.length > MEDIAN_FRAMES) this.frames.shift();

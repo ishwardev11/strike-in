@@ -8,6 +8,7 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - `js/audio/` microphone, audio thread and worker
 - `js/ui/` main screen, pitch line and sheets
 - `js/offline.js`, `sw.js` saving the app on the phone, new versions, installing
+- `npm run score -- "C:/folder"` scores the engine on real recordings and shows what changed since the last `--save`. Needs ffmpeg
 - `npm run stamp` lists the app's files in `sw.js`. Run it after any change to the app; a test fails if it was forgotten
 - `fonts/` Barlow Condensed, SIL Open Font License (`fonts/OFL.txt`)
 
@@ -21,11 +22,17 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - Every note and drone is shown against low A: with low A at 480, each one reads 480 when it
   is in tune. The engine works in true frequencies and converts only for display.
 - Low A is always written at pipe chanter pitch, from 440 to 500, also for the practice chanter.
-- The usual scale is 7/8, 1, 9/8, 5/4, 4/3, 3/2, 5/3, 7/4, 2. Low G is 7/8, not 8/9, because all the
-  good pipers measured played it there. Low G, D and high G have other choices, and every note
+- The usual scale is 7/8, 1, 9/8, 5/4, 4/3, 3/2, 5/3, 7/4, and high A 12 cents below 2. Low G is 7/8, not 8/9, because all the
+  good pipers measured played it there. High A is below the octave because nearly all of them played it 8 to 18
+  cents flat; the true octave is a choice. Low G, D and high G have other choices too, and every note
   except low A can be moved by up to 40 cents. Each chanter keeps its own scale.
 - Beside each note is its usual (middle) reading over its last 10 seconds or so of playing, not the last moment heard. A note
   held for a second well outside its old range is taken as moved, and its older readings are dropped.
+- "All drones" hears the bass and both tenors separately while they sound together, with or without the chanter. It
+  can't know which tenor is which, so it shows the higher and the lower. Tenors within about 3 cents show as one. A second
+  tenor needs strong evidence, because a wavering drone can look like two. Settings were chosen on real recordings.
+- When low A has matched the chosen number and then moves away, the app offers the new one. It never changes low A itself.
+- On Automatic, three or more held notes in the tenor's range suggest a practice chanter, and the app offers to switch.
 - Colour is used only for tuning: red, amber, then green. The words SHARP, FLAT and IN TUNE
   and the position of the line say the same without colour.
 - "Set from my low A" takes the median of the steadiest 3 seconds (listening for up to 6), refuses a spread above 15 cents, and asks before using it.

@@ -3,9 +3,9 @@
 // Every file is checked against its fingerprint before it is kept, so the phone never
 // holds a mixture of two versions. `npm run stamp` rewrites the list below.
 /* files */
-const VERSION = 'dc28f91';
+const VERSION = '68752a8';
 const FILES = {
-  "app.css": "sha256-5tssVDE5e7R29HLwwOe+bI5mSaKw5hrZgCawxsaj7QE=",
+  "app.css": "sha256-0tq5sHzIFDJaj/s5Qtt22t4O74I2tjL0OlFqcs1Kwvw=",
   "app.webmanifest": "sha256-VWxGiSOLQN1F8skJsma+/xsSUW2lIXevB34+UqZty3o=",
   "fonts/barlow-condensed-500.woff2": "sha256-Rg8UHsj2yaFRa/0r2f5xZWJG16nQSglV+vUxWNiXDEw=",
   "fonts/barlow-condensed-600.woff2": "sha256-IVqTxpb0QgNKRvuzgpWPdT/aYOMEkGg67qayNfy7K2Y=",
@@ -14,24 +14,28 @@ const FILES = {
   "icons/icon-192.png": "sha256-IKl7RlN0wAo031i5U2ufgZTQ00Svy6waA9VWGFOdE74=",
   "icons/icon-512.png": "sha256-Fccrrh3B30ub1wE2hbXWNv6K+Tu2MmAet+UYETXiVfk=",
   "icons/maskable-512.png": "sha256-W2MWtGwlvq023iwlIw1dPvBg6rfJeJYSLTsy7HkxaCg=",
-  "./": "sha256-P+ORVSn+WzrEzvfu4tDRI5Cf1FafrEodJw2/ITeKYDI=",
+  "./": "sha256-LHOl0YxlR7pzgHEyb1EU69MOvMxpbuzSL/hUjNEaB8M=",
   "js/audio/capture-worklet.js": "sha256-MxEJDufcumXOUlpl5GtyN8ODfT5uIkYaW6p6iTnOUVc=",
   "js/audio/engine-worker.js": "sha256-4lxqKsqfO3Up5M2oRcn+hwwf8xJyjxBY4gChnJ2byEw=",
   "js/audio/microphone.js": "sha256-S/KCG0zhc0sYJdDiascUobFQr0Hq9xPMafFpeeHOv2U=",
   "js/audio/wav.js": "sha256-k6ZWJS6OMuaLJhuSAILURWbVAOctTf+Gwn3Q1HhQiUI=",
   "js/engine/calibrator.js": "sha256-lkfnhMF3KA7CPZAsiY1T4jChoGX/uHsOoIqvMFZfmsE=",
-  "js/engine/detector.js": "sha256-Q0QqITeQJZQMtnU7AUmOwSj9d7YQczWlb0fq3k7kvL0=",
-  "js/engine/engine.js": "sha256-L+7WsIsKJ1qjMTmdhJv9b70AlyQ85/WYfNQ3lFbOVjM=",
-  "js/engine/history.js": "sha256-hZWrc+DuISNnh/ElgME+rD6JhKpQ9pTBwkTD7gbjppI=",
-  "js/engine/scale.js": "sha256-U67BCd1PO7V9gSy4x7BaQnq54wdA2YANHW0pQzEyHxc=",
+  "js/engine/detector.js": "sha256-b8nuCLCIDXVnYqd5CTc5v9a3J44j4H7TnFjXwp2N5IY=",
+  "js/engine/drift.js": "sha256-n20R4cGddQGE9D42olua37nHAyTh2fGaiX+9upIov3U=",
+  "js/engine/drones.js": "sha256-lOGBlHa01NpppkdJM5xLsAx7gU/OGJ5stvaashbFDKo=",
+  "js/engine/engine.js": "sha256-Hm8bUeGmGLzvML9a9P0Ix8S7ne1+9nmmmDMqaBVCaOc=",
+  "js/engine/history.js": "sha256-87RFaqyCgpL8wW+x5SFImaT1fDKkRPHaaao+ngeZO0I=",
+  "js/engine/practice.js": "sha256-1sbly9j3VHC1LxSRYIEvh0tjiji4wjzdKxjTmFu+uxY=",
+  "js/engine/scale.js": "sha256-6JMEEBynCTNju/tTR1rksSz13xn+Pa3Z6ZW6hRRocps=",
   "js/engine/steadiness.js": "sha256-UjdVxXmgTiQZSJWjmFzjFhnRLknxk/HnNlqzQS5Hw/s=",
-  "js/engine/tracker.js": "sha256-FD85VYFM7jaXwV3alnOIaksOcuO0NxuakLr+b0i/zV4=",
-  "js/engine/tuner.js": "sha256-EKuchM3bottrvbaiDyap7InWlRkkPmqLKRH0jrA1ls8=",
-  "js/main.js": "sha256-65m8G0dAVSeLLbC3b3bZV5VzYqPl4KDPWsDcE9MWSv0=",
+  "js/engine/tracker.js": "sha256-5ePwCnJ+LyI8sXGDP5qmuw4bJ4hQjtOJ9+h6UTDDPzI=",
+  "js/engine/tuner.js": "sha256-3JGvSmBptyJZmlbBV/KmoYTIGIsV2g8OBnq1Z5e4o0c=",
+  "js/main.js": "sha256-orbP1qDM3BbsxyPNP+llm/rO3I45o9inV6Fab7XGjdA=",
   "js/offline.js": "sha256-rTtyFRlXx/V3jEn8lqtL2QPxyMMDUSlJws5Diomcj/U=",
   "js/settings.js": "sha256-79i4cQzL/W44xBdWhPq0GU6xYTb/R2ZGJYigXvm6o5U=",
+  "js/ui/drone-cards.js": "sha256-6kom9WbZm+N7lJwf/rOKFO8DWNtwwTtIU4JP4uQ87xk=",
   "js/ui/pitch-line.js": "sha256-I4yyl8XftzNbIejmNI6nldtmF9dHIwKKVUoClxBGaxY=",
-  "js/ui/screen.js": "sha256-ES/u6Z/uIdbVEZI9DcJOG3MubQdRiEjiTiKPxXzhLHA=",
+  "js/ui/screen.js": "sha256-C8osG3kHZizo6ddyMq37EtF/S4eGGTFB/6c+2UNEDvA=",
   "js/ui/sheet.js": "sha256-Yt5UFB1HArGulOjiRsMK+4bubWhkki2uCYqerQCPeFc="
 };
 /* end */

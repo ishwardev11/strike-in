@@ -6,11 +6,20 @@ import { createPitchLine } from './pitch-line.js';
 const $ = (id) => document.getElementById(id);
 const SMOOTH_SEC = 0.1;
 // Panel colour by cents outside the in-tune zone. Colour is used only for tuning.
-const HEAT = {
+export const HEAT = {
   dark: [[0, 28, 92, 50], [1.5, 122, 92, 8], [3, 168, 84, 10], [7, 156, 26, 36], [10, 156, 26, 36]],
   light: [[0, 200, 238, 196], [1.5, 252, 228, 130], [3, 253, 196, 128], [7, 250, 164, 158], [10, 250, 164, 158]],
   bead: [[0, 160, 200, 80], [1.5, 226, 180, 50], [3, 232, 138, 42], [7, 229, 72, 77], [10, 229, 72, 77]],
 };
+
+/** The colour of `stops` at `heat`, which is cents outside the in-tune zone. */
+export function blend(stops, heat) {
+  const h = Math.max(0, Math.min(10, heat));
+  let i = 1;
+  while (stops[i][0] < h) i++;
+  const [a, b] = [stops[i - 1], stops[i]], share = (h - a[0]) / (b[0] - a[0]);
+  return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * share)).join(',')})`;
+}
 
 // Dial: straight up is in tune, and each end is this many cents out.
 const DIAL = { x: 113.5, y: 196, r: 106, cents: 30, degrees: 82 };
@@ -33,7 +42,7 @@ export const centWord = (v) => (Math.abs(Math.round(v)) === 1 ? 'cent' : 'cents'
 export const steadyText = (spread) => { const v = Math.max(1, Math.round(spread)); return `Steady to ${v} ${centWord(v)}`; };
 /** Touch the page only when something changed: cheap on a slow phone. */
 export const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-const flag = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
+export const flag = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
 
 export function createScreen() {
   const line = createPitchLine($('cv'));
@@ -75,16 +84,9 @@ export function createScreen() {
 
   function colour(tolerance, tuned) {
     heat += (Math.max(0, Math.abs(shown.cents) - tolerance) - heat) * 0.22;
-    const mix = (stops) => {
-      const h = Math.min(10, heat);
-      let i = 1;
-      while (stops[i][0] < h) i++;
-      const [a, b] = [stops[i - 1], stops[i]], share = (h - a[0]) / (b[0] - a[0]);
-      return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * share)).join(',')})`;
-    };
-    const css = mix(HEAT[isLight() ? 'light' : 'dark']);
+    const css = blend(HEAT[isLight() ? 'light' : 'dark'], heat);
     if (css !== colour.last) $('panel').style.background = colour.last = css;
-    $('bead').style.fill = tuned ? 'var(--tuned)' : mix(HEAT.bead);
+    $('bead').style.fill = tuned ? 'var(--tuned)' : blend(HEAT.bead, heat);
   }
 
   name(null);

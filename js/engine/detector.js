@@ -16,8 +16,12 @@ const PEAK_RATIO = 0.9;
 // peak there is nearly as good: the drones also strengthen low A underneath high A.
 const CHANTER_RATIO = 0.84;
 const OCTAVE_RATIO = 0.87;
+// A tenor's fifth harmonic can turn F into a very flat low G, always at half of F. That close
+// to it, a weaker peak an octave up is enough. A real low G hardly has one there.
+const LOW_F_RATIO = 0.55;
+const LOW_F_CENTS = 20;
 
-class FFT {
+export class FFT {
   constructor(size) {
     this.size = size;
     this.cos = new Float64Array(size / 2);
@@ -56,6 +60,47 @@ class FFT {
   }
 }
 
+/**
+ * Autocorrelation of real samples. Sound has no imaginary part, so pairs of samples share
+ * one complex number and a transform of half the size does the work.
+ */
+class Autocorrelation {
+  constructor(size) {
+    this.size = size;
+    this.fft = new FFT(size / 2);
+    this.re = new Float64Array(size / 2);
+    this.im = new Float64Array(size / 2);
+    this.power = new Float64Array(size / 2 + 1);
+    this.cos = Float64Array.from({ length: size / 2 + 1 }, (_, k) => Math.cos(2 * Math.PI * k / size));
+    this.sin = Float64Array.from({ length: size / 2 + 1 }, (_, k) => Math.sin(2 * Math.PI * k / size));
+  }
+
+  /** `x` is followed by silence up to `size`. Writes the first `out.length` lags into `out`. */
+  run(x, out) {
+    const { size, fft, re, im, power, cos, sin } = this, half = size / 2, n = x.length;
+    for (let i = 0; i < half; i++) {
+      re[i] = 2 * i < n ? x[2 * i] : 0;
+      im[i] = 2 * i + 1 < n ? x[2 * i + 1] : 0;
+    }
+    fft.run(re, im);
+    // Separate the even and odd samples' spectra, join them, and keep the power.
+    for (let k = 0; k <= half; k++) {
+      const a = k % half, b = (half - k) % half;
+      const er = (re[a] + re[b]) / 2, ei = (im[a] - im[b]) / 2;
+      const or = (im[a] + im[b]) / 2, oi = (re[b] - re[a]) / 2;
+      power[k] = (er + or * cos[k] + oi * sin[k]) ** 2 + (ei + oi * cos[k] - or * sin[k]) ** 2;
+    }
+    // And back the same way. The sign of `im` is turned so a forward transform goes backwards.
+    for (let k = 0; k < half; k++) {
+      const sum = power[k] + power[half - k], gap = power[k] - power[half - k];
+      re[k] = sum - gap * sin[k];
+      im[k] = -gap * cos[k];
+    }
+    fft.run(re, im);
+    for (let lag = 0; lag < out.length; lag++) out[lag] = (lag % 2 ? -im[lag >> 1] : re[lag >> 1]) / size;
+  }
+}
+
 export class PitchDetector {
   constructor(sampleRate, windowSize) {
     this.sampleRate = sampleRate;
@@ -66,37 +111,34 @@ export class PitchDetector {
     this.measureLag = Math.max(this.maxLag, windowSize >> 1);
     let size = 1;
     while (size < windowSize + this.measureLag + 2) size *= 2;
-    this.fft = new FFT(size);
-    this.re = new Float64Array(size);
-    this.im = new Float64Array(size);
+    this.correlation = new Autocorrelation(size);
+    this.centred = new Float64Array(windowSize);
+    this.matches = new Float64Array(this.measureLag + 2);
     this.nsdf = new Float64Array(this.measureLag + 2);
   }
 
   /**
    * Returns { hz, clarity } or null. Clarity is 1 for a perfectly repeating wave.
-   * `chanter` is the range { min, max } to look for a chanter in behind drones, or null.
+   * `chanter` is the range { min, max, lowF } to look for a chanter in behind drones, or null.
+   * `lowF` is half of F, if F is one of the notes.
    */
   detect(x, chanter = null) {
-    const { re, im, fft, nsdf, windowSize: n, minLag, maxLag } = this;
-    re.fill(0); im.fill(0);
+    const { centred, matches, nsdf, windowSize: n, minLag, maxLag } = this;
     let mean = 0;
     for (let i = 0; i < n; i++) mean += x[i];
     mean /= n;
     let energy = 0;
-    for (let i = 0; i < n; i++) { const v = x[i] - mean; re[i] = v; energy += v * v; }
+    for (let i = 0; i < n; i++) { const v = x[i] - mean; centred[i] = v; energy += v * v; }
     if (energy < 1e-12) return null;
 
-    // norm must be read from the samples before the FFT overwrites them.
     let norm = 2 * energy;
     nsdf[0] = norm;
     for (let lag = 1; lag < nsdf.length; lag++) {
-      norm -= re[lag - 1] ** 2 + re[n - lag] ** 2;
+      norm -= centred[lag - 1] ** 2 + centred[n - lag] ** 2;
       nsdf[lag] = norm;
     }
-    fft.run(re, im);
-    for (let i = 0; i < fft.size; i++) { re[i] = re[i] ** 2 + im[i] ** 2; im[i] = 0; }
-    fft.run(re, im); // the power spectrum is symmetric, so forward equals inverse
-    for (let lag = 0; lag < nsdf.length; lag++) nsdf[lag] = 2 * re[lag] / fft.size / nsdf[lag];
+    this.correlation.run(centred, matches);
+    for (let lag = 0; lag < nsdf.length; lag++) nsdf[lag] = 2 * matches[lag] / nsdf[lag];
 
     // Skip the peak around lag 0, then collect the local peaks.
     let lag = 1;
@@ -123,14 +165,18 @@ export class PitchDetector {
       if (peak.value < 0.9 * first.value) break;
       period = peak.lag / count;
     }
-    return { hz: this.sampleRate / period, clarity: Math.min(1, first.value) };
+    return { hz: this.sampleRate / period, clarity: Math.min(1, first.clarity ?? first.value) };
   }
 
-  #behindDrones(peaks, best, { min, max }) {
+  #behindDrones(peaks, best, { min, max, lowF }) {
     const inside = peaks.filter((p) => p.lag >= this.sampleRate / max && p.lag <= this.sampleRate / min);
     const top = inside.reduce((a, b) => (a && a.value >= b.value ? a : b), null);
     if (!top || top.value < CHANTER_RATIO * best) return null;
-    return inside.find((p) => p.value >= OCTAVE_RATIO * top.value && Math.abs(top.lag / p.lag - 2) < 0.06) ?? top;
+    const doubtful = lowF && Math.abs(1200 * Math.log2(this.sampleRate / top.lag / lowF)) <= LOW_F_CENTS;
+    const enough = (doubtful ? LOW_F_RATIO : OCTAVE_RATIO) * top.value;
+    const octaveUp = inside.find((p) => p.value >= enough && Math.abs(top.lag / p.lag - 2) < 0.06);
+    if (!octaveUp) return top;
+    return doubtful ? { ...octaveUp, clarity: top.value } : octaveUp; // the drone hides how clear the F is
   }
 
   #climb(centre, reach) {

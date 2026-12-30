@@ -1,9 +1,11 @@
-import { MODES, SCALE, asLowA, buildTargets, centsBetween } from './engine/scale.js';
-import { AUTO } from './engine/tuner.js';
+import { MODES, SCALE, asLowA, buildTargets, centsBetween, timesLowA } from './engine/scale.js';
+import { AUTO, TOGETHER } from './engine/tuner.js';
 import { NoteHistory } from './engine/history.js';
+import { LowADrift } from './engine/drift.js';
 import { Microphone } from './audio/microphone.js';
 import { toWav } from './audio/wav.js';
 import { createScreen, put, signed, centWord, steadyText } from './ui/screen.js';
+import { createDroneCards } from './ui/drone-cards.js';
 import { createSheet } from './ui/sheet.js';
 import { createOffline } from './offline.js';
 import { load, save } from './settings.js';
@@ -26,21 +28,26 @@ const LOW_A_FAILED = {
 
 /* ---------- State ---------- */
 const chanters = ['pipe', 'practice'];
-const CHOICES = { [AUTO]: 'Automatic', ...Object.fromEntries(Object.entries(MODES).map(([id, { label }]) => [id, label])) };
+const CHOICES = { [AUTO]: 'Automatic', ...Object.fromEntries(Object.entries(MODES).map(([id, { label }]) => [id, label])), [TOGETHER]: 'All drones' };
+const CHOICE_NOTES = { [AUTO]: 'Chanter and drones', [TOGETHER]: 'Sounding together' };
+const firstInstrument = () => (Object.hasOwn(MODES, mode) ? mode : 'pipe');
 let mode = load('listenFor', (v) => Object.hasOwn(CHOICES, v), AUTO);
-let instrument = mode === AUTO ? 'pipe' : mode; // what is on screen; in automatic, the last one heard
+let instrument = firstInstrument(); // what is on screen; in automatic, the last one heard
 let tolerance = load('tolerance', (v) => TOLERANCES.includes(v), 5);
 let light = load('light', (v) => typeof v === 'boolean', false);
 const usualScale = () => ({ ratioChoice: {}, offsets: {} });
 const scaleAllowed = (v) => Boolean(v?.ratioChoice && v.offsets)
   && Object.entries(v.ratioChoice).every(([id, i]) => SCALE.find((s) => s.id === id)?.ratios[i])
   && Object.entries(v.offsets).every(([id, c]) => id !== 'lowA' && SCALE.some((s) => s.id === id) && Number.isInteger(c) && Math.abs(c) <= MOST_OFFSET);
-const lowA = {}, scale = {}, played = {}; // by chanter; `played` is what each note has read
+/** Until high A's usual place was lowered, an adjustment to it was made from the true octave: keep it there. */
+const keepHighA = (v) => (v.offsets.highA && v.ratioChoice.highA === undefined ? { ...v, ratioChoice: { ...v.ratioChoice, highA: 1 } } : v);
+const lowA = {}, scale = {}, played = {}, drift = {}; // by chanter; `played` is what each note has read
 for (const id of chanters) {
   const { min, max, default: usual } = MODES[id].lowA;
   lowA[id] = load(`lowA.${id}`, (v) => v >= min && v <= max, usual);
-  scale[id] = load(`scale.${id}`, scaleAllowed, usualScale());
+  scale[id] = keepHighA(load(`scale.${id}`, scaleAllowed, usualScale()));
   played[id] = new NoteHistory();
+  drift[id] = new LowADrift();
 }
 let pinned = null, locked = false, undo = null;
 
@@ -52,7 +59,8 @@ let hardware = null;             // what the phone applied
 let recording = false;
 let status = 'quiet', liveAt = -1, calibrating = null, wake = null;
 
-const drone = () => Boolean(MODES[instrument].drone);
+const together = () => mode === TOGETHER;
+const drone = () => together() || Boolean(MODES[instrument].drone);
 /** Drones are tuned to the pipe chanter's low A. */
 const chanter = () => (drone() ? 'pipe' : instrument);
 const config = () => ({ mode, lowA: lowA[chanter()], scale: scale[chanter()], pinned });
@@ -122,6 +130,14 @@ function onReading(reading) {
 function showReading(reading) {
   screen.level(reading.levelDb, reading.status);
   status = reading.status;
+  if (reading.practice && !locked) suggest(PRACTICE);
+  else if (!reading.practice && reading.live && offer === PRACTICE) withdraw();
+  if (together()) {
+    if (locked || status !== 'ok') return;
+    cards.update(reading);
+    liveAt = now();
+    return;
+  }
   if (!reading.live || locked) return;
   instrument = reading.instrument;
   if (pinned && reading.noteId !== pinned) return;
@@ -129,10 +145,50 @@ function showReading(reading) {
   screen.update(reading, t);
   liveAt = t;
   if (!drone()) played[chanter()].add(reading.noteId, reading.cents, reading.time);
+  if (reading.noteId === 'lowA') noticeDrift();
+}
+
+/* ---------- Suggestions ---------- */
+let offer = null; // { text, yes, no, accept, decline } on screen now
+const PRACTICE = {
+  text: 'This sounds like a practice chanter.', yes: 'Switch', no: 'No',
+  accept() { setMode('practice'); },
+  decline() { PRACTICE.over = true; }, // not asked again until the app is next opened
+};
+function suggest(next) {
+  if (offer || next.over) return;
+  offer = next;
+  const [yes, no] = $('offer').querySelectorAll('button');
+  $('offer').firstChild.textContent = next.text;
+  yes.textContent = next.yes;
+  no.textContent = next.no;
+  $('offer').hidden = false;
+}
+function withdraw() { offer = null; $('offer').hidden = true; }
+$('offer').onclick = (e) => {
+  const { yes, no } = e.target.dataset, was = offer;
+  if (!was || (yes ?? no) === undefined) return;
+  withdraw();
+  if (yes !== undefined) was.accept(); else was.decline();
+};
+
+/** Offers the new low A when the pipes have moved away from the old one. */
+function noticeDrift() {
+  const id = chanter(), was = lowA[id];
+  const hz = drift[id].check(played[id].get('lowA'), { lowA: was, tolerance, limits: MODES[id].lowA });
+  if (hz === null) { if (offer?.drift) withdraw(); return; }
+  if (openView) return;
+  suggest({
+    drift: true, text: `Your low A is now ${hz.toFixed(1)}. Tune to it?`, yes: `Use ${hz.toFixed(1)}`, no: `Keep ${was.toFixed(1)}`,
+    accept() { setLowA(hz); },
+    decline() { drift[id].decline(hz); },
+  });
 }
 
 /* ---------- Main screen ---------- */
 const screen = createScreen();
+const cards = createDroneCards();
+const heard = () => (together() ? cards.heard : screen.reading !== null);
 
 function statusText() {
   if (status === 'quiet') return 'Too quiet to read';
@@ -141,13 +197,14 @@ function statusText() {
   return '';
 }
 
-let frozenAt = 0, looping = false;
+let frozenAt = 0, looping = false, painted = 0;
 function paint() {
   const t = now(), paused = !listening || message;
   if (!locked && !paused) frozenAt = t;
-  const held = screen.reading !== null && !paused && !locked && t - liveAt > HELD_AFTER_SEC;
+  const held = heard() && !paused && !locked && t - liveAt > HELD_AFTER_SEC;
   if (held) screen.line.lift(liveAt);
-  screen.render(frozenAt, {
+  if (together()) cards.render({ tolerance, light, held, status: statusText() });
+  else screen.render(frozenAt, {
     drone: drone(), lowA: lowA[chanter()], tolerance, played: played[chanter()], held, status: statusText(),
   });
   showMessage();
@@ -155,7 +212,8 @@ function paint() {
 }
 function loop() {
   if (!listening) { looping = false; return; }
-  paint();
+  // 120 Hz screens would draw twice as often as anyone can see, and use the battery.
+  if (performance.now() - painted > 10) { painted = performance.now(); paint(); }
   requestAnimationFrame(loop);
 }
 
@@ -165,8 +223,9 @@ function showMessage() {
   if (message) lines.push(message);
   else if (busy && !listening) lines.push('Starting the microphone');
   else if (!listening) lines.push('Press Start, then play', 'Sound never leaves this phone.');
-  else if (!screen.reading) {
-    lines.push(pinned ? `Play ${noteName(pinned)}` : mode === AUTO ? 'Play the chanter or one drone' : drone() ? `Sound your ${MODES[mode].label.toLowerCase()}` : 'Play a note');
+  else if (!heard()) {
+    lines.push(together() ? 'Sound all your drones' : pinned ? `Play ${noteName(pinned)}` : mode === AUTO ? 'Play the chanter or one drone' : drone() ? `Sound your ${MODES[mode].label.toLowerCase()}` : 'Play a note');
+    if (together()) lines.push('You can play low A as well.');
     if (status !== 'quiet' && status !== 'ok') lines.push(statusText());
     const warning = processingWarning();
     if (warning) lines.push(warning);
@@ -183,6 +242,7 @@ function showState() {
   const ready = listening && !message;
   $('mode').firstChild.textContent = CHOICES[mode];
   $('lowA').lastChild.textContent = lowA[chanter()].toFixed(1);
+  $('main').classList.toggle('together', together());
   $('main').classList.toggle('idle', !ready);
   $('main').classList.toggle('locked', locked);
   $('lock').disabled = busy;
@@ -201,6 +261,7 @@ function setLocked(on) {
 
 function forgetReading() {
   screen.clear();
+  cards.clear();
   if (locked) setLocked(false);
 }
 
@@ -213,8 +274,9 @@ function processingWarning() {
 function setMode(id) {
   if (id === mode) return;
   mode = id;
-  instrument = id === AUTO ? 'pipe' : id;
+  instrument = firstInstrument();
   pinned = null;
+  withdraw();
   save('listenFor', mode);
   forgetReading();
   mic.configure(config());
@@ -230,9 +292,12 @@ function setLowA(value) {
   const next = Math.round(value * 10) / 10, by = centsBetween(lowA[id], next);
   lowA[id] = next;
   save(`lowA.${id}`, next);
+  drift[id].reset();
+  if (offer?.drift) withdraw();
   // Notes already played have not changed, only what they are measured against.
   for (const note of SCALE) played[id].shift(note.id, by);
   screen.shift(by);
+  cards.shift(by);
   mic.configure(config());
   lowAHint = learned = null;
   showLowA();
@@ -256,9 +321,11 @@ function setScale(next) {
 function moveNote(note, by) {
   const { ratioChoice, offsets } = scale[chanter()];
   const to = Math.max(-MOST_OFFSET, Math.min(MOST_OFFSET, (offsets[note] ?? 0) + by));
-  if (to !== (offsets[note] ?? 0)) setScale({ ratioChoice, offsets: { ...offsets, [note]: to } });
+  if (to !== (offsets[note] ?? 0)) setScale({ ratioChoice: { ...ratioChoice, [note]: ratioChoice[note] ?? 0 }, offsets: { ...offsets, [note]: to } });
 }
 const scaleChanged = () => { const s = scale[chanter()]; return [...Object.values(s.ratioChoice), ...Object.values(s.offsets)].some((v) => v !== 0); };
+
+const ratioName = ([n, d, cents]) => (d === 1 ? 'Octave' : `${n}/${d}`) + (cents ? ` ${signed(cents)}` : '');
 
 function showScale() {
   if (openView !== 'scale') return;
@@ -354,7 +421,7 @@ const choices = (name, items, chosen) => `<div class="seg" role="radiogroup" ari
 
 const VIEWS = {
   mode: ['What are you tuning?', () => Object.entries(CHOICES).map(([id, label]) =>
-    `<button class="item" role="radio" aria-checked="${id === mode}" data-mode="${id}">${label}<small>${id === AUTO ? 'Chanter and drones' : ''}${id === mode ? `${id === AUTO ? ', selected' : 'Selected'}` : ''}</small></button>`).join('')
+    `<button class="item" role="radio" aria-checked="${id === mode}" data-mode="${id}">${label}<small>${[CHOICE_NOTES[id], id === mode && (CHOICE_NOTES[id] ? 'selected' : 'Selected')].filter(Boolean).join(', ')}</small></button>`).join('')
     + '<p class="p" id="modeHint">Automatic can\u2019t include the practice chanter, because its low A is the same pitch as a tenor drone.</p>'],
 
   lowA: ['Low A', () => `<p class="p">${drone() ? 'Drones are tuned to the pipe chanter\u2019s low A.' : MODES[instrument].label}</p>
@@ -368,7 +435,7 @@ const VIEWS = {
 
   scale: ['Scale', () => `<p class="p">${MODES[chanter()].label}, measured from low A.</p>${
     SCALE.filter((s) => s.ratios.length > 1).map(({ id, name, ratios }) => `<fieldset><legend>${name}</legend><div class="seg" role="radiogroup" aria-label="${name}">${
-      ratios.map(([n, d], i) => { const by = Math.round(centsBetween(n / d, ratios[0][0] / ratios[0][1])); return `<button role="radio" data-for="${id}" data-ratio="${i}">${n}/${d}<small>${i ? `${signed(by)} cents` : 'Usual'}</small></button>`; }).join('')}</div></fieldset>`).join('')
+      ratios.map((ratio, i) => { const by = Math.round(centsBetween(timesLowA(ratio), timesLowA(ratios[0]))); return `<button role="radio" data-for="${id}" data-ratio="${i}">${ratioName(ratio)}<small>${i ? `${signed(by)} cents` : 'Usual'}</small></button>`; }).join('')}</div></fieldset>`).join('')
     }<h3>Your own adjustments</h3><p class="p">In cents. At \u221216, the note is in tune when it\u2019s 16 cents flatter than usual. Hold a button to move faster.</p>${
     SCALE.toReversed().filter((s) => s.id !== 'lowA').map(({ id, name }) => `<div class="adjust"><span>${name}</span><button data-move="-1" data-for="${id}" aria-label="${name}, 1 cent flatter">\u2212</button><output class="num" id="o-${id}"></output><button data-move="1" data-for="${id}" aria-label="${name}, 1 cent sharper">+</button></div>`).join('')
     }<button class="wide quiet" id="usual" data-usual>Use the usual scale</button>`, showScale],
@@ -506,7 +573,7 @@ $('body').addEventListener('keydown', (e) => { if (e.target.id === 'aOut' && e.k
 
 $('lock').onclick = () => {
   if (!listening || message) { start(); return; }
-  if (!locked && !screen.reading) return;
+  if (!locked && !heard()) return;
   setLocked(!locked);
   navigator.vibrate?.(12);
 };

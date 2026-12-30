@@ -3,8 +3,11 @@
 // not overlap. The practice chanter is never guessed: its low A is a tenor's pitch.
 
 import { TunerEngine } from './engine.js';
+import { DroneSet } from './drones.js';
+import { PracticeSpotter } from './practice.js';
 
 export const AUTO = 'auto';
+export const TOGETHER = 'together'; // all the drones at once, each heard separately
 const HEARD_BY = ['pipe', 'tenor', 'bass'];
 // How long a sound must last to take over. Quick ornaments between low A and E
 // blend into a tenor's pitch, so a drone has to outlast the longest of them.
@@ -17,6 +20,14 @@ export class Tuner {
   }
 
   configure({ mode, ...config }) {
+    if (mode === TOGETHER) {
+      if (this.drones) this.drones.configure(config);
+      else this.drones = new DroneSet({ sampleRate: this.sampleRate, ...config });
+      this.mode = mode;
+      this.engines = this.learner = this.calibration = null;
+      return;
+    }
+    this.drones = null;
     // Staying on one chanter note rules the drones out.
     const ids = mode !== AUTO ? [mode] : config.pinned ? ['pipe'] : HEARD_BY;
     this.mode = mode;
@@ -26,31 +37,52 @@ export class Tuner {
       this.engines = Object.fromEntries(ids.map((id) => [id, new TunerEngine({ sampleRate: this.sampleRate, mode: id, ...config })]));
       this.current = ids[0];
     }
+    this.practice = mode === AUTO && !config.pinned ? new PracticeSpotter() : null;
+    this.heardPractice = false;
     this.latest = {};
     this.liveSince = {};
     this.calibration = null;
   }
 
-  startCalibration() { this.#chanter.startCalibration(); }
-  cancelCalibration() { this.#chanter.cancelCalibration(); this.calibration = null; }
+  startCalibration() {
+    // The drones are listened to in another way, so low A needs an engine of its own.
+    if (this.drones) this.learner = new TunerEngine({ sampleRate: this.sampleRate });
+    (this.learner ?? this.#chanter).startCalibration();
+  }
+  cancelCalibration() {
+    if (this.drones) this.learner = null; else this.#chanter.cancelCalibration();
+    this.calibration = null;
+  }
   get #chanter() { return Object.values(this.engines)[0]; }
 
-  /** Same readings as TunerEngine, plus `instrument`: the mode that was recognised. */
+  /** Same readings as TunerEngine, plus `instrument`: the mode that was recognised,
+   *  and `practice`: true when the notes sound like a practice chanter's. */
   process(input) {
+    if (this.drones) return this.#together(input);
     const all = Object.entries(this.engines).flatMap(([id, engine]) => engine.process(input).map((r) => [id, r]));
     all.sort((a, b) => a[1].time - b[1].time);
     const out = [];
     for (const [id, reading] of all) {
       this.latest[id] = reading;
+      if (id === 'tenor' && this.practice) this.heardPractice = this.practice.push(reading, Boolean(this.latest.pipe?.live));
       this.liveSince[id] = reading.live ? this.liveSince[id] ?? reading.time : null;
       if (reading.calibration) this.calibration = reading.calibration;
       if (id !== this.current && !this.latest[this.current]?.live
         && reading.live && reading.time - this.liveSince[id] >= SWITCH_SEC[id]) this.current = id;
       if (id !== this.current) continue;
-      out.push({ ...reading, mode: this.mode, instrument: id, status: this.#status(reading), calibration: this.calibration });
+      out.push({ ...reading, mode: this.mode, instrument: id, status: this.#status(reading), practice: this.heardPractice, calibration: this.calibration });
       this.calibration = null;
     }
     return out;
+  }
+
+  #together(input) {
+    for (const { calibration } of this.learner?.process(input) ?? []) if (calibration) this.calibration = calibration;
+    return this.drones.process(input).map((reading) => {
+      const { calibration } = this;
+      this.calibration = null;
+      return { ...reading, mode: this.mode, calibration };
+    });
   }
 
   /** A sound is only out of range when it suits none of the instruments. */

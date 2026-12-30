@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Strike In simple design</title><style>
+*{box-sizing:border-box;margin:0}
+body{--bg:#08090b;--fg:#f5f7f8;--dim:#a2abb2;--line:#2c3338;--ac:#7dd3fc;--on:#06131b;--panel:#12171b;background:var(--bg);color:var(--fg);font:16px/1.25 Roboto,"Segoe UI",system-ui,sans-serif;height:100vh;overflow:hidden;position:relative}
+body.light{--bg:#fff;--fg:#000;--dim:#3d4449;--line:#b9c0c5;--ac:#003f73;--on:#fff;--panel:#eef1f3}
+.x{position:absolute}.num{font-variant-numeric:tabular-nums}
+.top{left:16px;right:16px;top:0;height:56px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.mic{display:flex;gap:8px;align-items:center;color:var(--dim);font-weight:400}.mic i{width:56px;height:6px;background:var(--line)}.mic i:after{content:"";display:block;width:62%;height:6px;background:var(--fg)}
+.note{font-weight:700;line-height:.76;white-space:nowrap;letter-spacing:-.03em;display:flex;align-items:flex-end}
+.note small{font-size:.34em;line-height:.76;letter-spacing:-.01em;margin-right:.2em}
+.panel{background:var(--panel);left:0;right:0}
+.panel.tuned{background:var(--ac);color:var(--on)}
+.word{left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:46px;letter-spacing:-.01em;line-height:1}
+.hint{left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.strip{left:8px;right:8px;height:92px;display:grid;grid-template-columns:repeat(9,1fr);text-align:center;font-size:13px;color:var(--dim)}
+.strip div{position:relative;padding-top:58px;line-height:1.15}.strip div:before{content:"";position:absolute;left:0;right:0;top:27px;height:2px;background:var(--line)}
+.strip b{position:absolute;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--fg)}
+.strip .out b{background:var(--bg);border:3px solid var(--fg)}
+.strip .now{color:var(--fg);font-weight:700}.strip .now:after{content:"";position:absolute;left:4px;right:4px;bottom:0;height:3px;background:var(--fg)}
+.btns{left:16px;right:16px;bottom:16px;display:grid;grid-template-columns:1fr auto;gap:12px}
+.btn{height:56px;padding:0 20px;border-radius:6px;display:grid;place-items:center;font-weight:600;font-size:18px;border:1px solid var(--dim)}.btn.main{background:var(--fg);color:var(--bg);border:0}
+svg{display:block}
+</style></head><body><script>{
+const q=new URLSearchParams(location.search),S=q.get('s')||'sharp',W=innerWidth,H=innerHeight,land=W>H;if(q.get('light'))document.body.className='light';
+const st={sharp:{pre:'High',n:'G',c:8,w:'SHARP'},tuned:{n:'E',c:1,w:'IN TUNE'},drone:{n:'Tenor',c:-12,w:'FLAT',drone:1}}[S];
+const s=v=>v>0?'+'+v:v<0?'\u2212'+-v:'0';
+const R=25;
+function line(w,h){const on=S=='tuned',k=h/2/R,P=[];for(let t=0;t<=10;t+=.05){const z=1.1*Math.sin(t*5.1)+.8*Math.sin(t*8.7+1);const v=t<2.6&&!st.drone?-2+z:t<3&&!st.drone?null:st.c+z*(t>9.4?.1:1)+(st.drone?-9*Math.exp(-t*.35):(on?-9:13)*Math.exp(-(t-3)*1.8));P.push([t/10*(w-24),v==null?null:h/2-v*k]);}
+ let p='',pen=0;for(const[a,b]of P){if(b==null){pen=0;continue}p+=(pen?'L':'M')+a.toFixed(1)+' '+b.toFixed(1);pen=1}
+ const e=P.at(-1),ink=on?'var(--on)':'var(--fg)';
+ return `<svg width="${w}" height="${h}">${on?`<path d="M0 ${h/2-5*k}H${w}M0 ${h/2+5*k}H${w}" stroke="var(--on)" stroke-opacity=".45"/>`:`<rect y="${h/2-5*k}" width="${w}" height="${10*k}" fill="var(--ac)" fill-opacity=".22"/><path d="M0 ${h/2-5*k}H${w}M0 ${h/2+5*k}H${w}" stroke="var(--ac)"/>`}<path d="${p}" fill="none" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="${e[0]}" cy="${e[1]}" r="9" fill="${ink}"/></svg>`}
+const note=(z,y)=>`<div class="x note" style="font-size:${z}px;left:16px;top:${y}px">${st.pre?`<small>${st.pre}</small>`:''}${st.n}</div>`;
+const flat=st.w=='FLAT';
+function panel(x,y,w,h){const r=62,word=`<div class="x word" style="height:${r}px;${flat?'bottom':'top'}:0"><span>${st.w}</span><span class="num">${s(st.c)}</span></div>`;
+ const tip=st.drone?`<b>Make the slide shorter</b><span>Steady to 3</span>`:`<span>Steady to 3 cents</span>`;
+ return `<div class="x panel ${S=='tuned'?'tuned':''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;right:auto">${word}<div class="x" style="top:${flat?46:r}px;left:0">${line(w,h-r-46)}</div><div class="x hint" style="height:46px;${flat?'top':'bottom'}:0">${tip}</div></div>`}
+const N=[['Low','G',-4],['Low','A',0],['','B',2],['','C',-11],['','D',3],['','E',S=='tuned'?1:null],['','F',-2],['High','G',S=='sharp'?8:3],['High','A',null]],now=S=='sharp'?7:5;
+const strip=`<div class="x strip" style="top:556px">${N.map(([a,b,c],i)=>`<div class="${i==now?'now':''} ${c!=null&&Math.abs(c)>5?'out':''}">${c==null?'':`<b style="top:${28-Math.max(-20,Math.min(20,c*1.6))}px"></b>`}${a?a+'<br>':''}${b}</div>`).join('')}</div>`;
+let h='';
+if(land)h=note(184,70)+`<div class="x" style="left:16px;bottom:16px;color:var(--dim)">Low A <b style="color:var(--fg)">480.0</b></div>`+panel(320,0,420,360);
+else h=`<div class="x top"><span>${st.drone?'Tenor drone':'Pipe chanter'}</span><span class="mic">Mic <i></i></span><span class="num">Low A 480.0</span></div>`+note(st.drone?130:186,st.drone?86:62)+(st.drone?panel(0,232,360,408):panel(0,236,360,308)+strip)+`<div class="x btns"><div class="btn main">Lock</div><div class="btn">Settings</div></div>`;
+document.body.innerHTML=h}
+</script></body></html>

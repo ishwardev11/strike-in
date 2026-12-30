@@ -39,13 +39,14 @@ export class NoteHistory {
     }
   }
 
-  /** { cents, spread } or null. `spread` is cents either side holding 80% of the readings, or null at first. */
+  /** { count, cents, spread } or null. `spread` is cents either side holding 80% of the readings, or null at first. */
   get(id) {
     const note = this.notes.get(id);
     if (!note || note.values.length < FEWEST) return null;
     if (note.result === undefined) {
       const sorted = sort(note.values);
       note.result = {
+        count: sorted.length,
         cents: share(sorted, 0.5),
         spread: sorted.length < SPREAD_FROM ? null : (share(sorted, 0.9) - share(sorted, 0.1)) / 2,
       };

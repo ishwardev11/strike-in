@@ -50,7 +50,7 @@ test('a drone in the wrong mode is refused, not misread by an octave', () => {
 
 test('very loud, distorted sound is still read correctly', () => {
   const sampleRate = 48000;
-  const cases = [['pipe', 480, 'Low A'], ['pipe', 720, 'E'], ['pipe', 960, 'High A'], ['tenor', 240, 'Tenor drone'], ['bass', 120, 'Bass drone']];
+  const cases = [['pipe', 480, 'Low A'], ['pipe', 720, 'E'], ['pipe', 960 * 2 ** (-12 / 1200), 'High A'], ['tenor', 240, 'Tenor drone'], ['bass', 120, 'Bass drone']];
   for (const [mode, hz, name] of cases) {
     for (const timbre of Object.values(TIMBRES)) {
       for (const rms of [0.9, 5]) { // about half, then nearly all of the sound cut off
@@ -65,14 +65,28 @@ test('very loud, distorted sound is still read correctly', () => {
 });
 
 test('scale matches the specified table, options and offsets', () => {
-  const table = [420, 480, 540, 600, 640, 720, 800, 840, 960];
+  const table = [420, 480, 540, 600, 640, 720, 800, 840, 960 * 2 ** (-12 / 1200)];
   buildTargets('pipe', 480).forEach((t, i) => assert.ok(Math.abs(t.hz - table[i]) < 0.05, t.name));
   assert.equal(SCALE.length, 9);
-  const custom = buildTargets('pipe', 480, { ratioChoice: { lowG: 1, d: 1, highG: 2 }, offsets: { b: 10 } });
+  const custom = buildTargets('pipe', 480, { ratioChoice: { lowG: 1, d: 1, highG: 2, highA: 1 }, offsets: { b: 10 } });
   const hz = Object.fromEntries(custom.map((t) => [t.id, t.hz]));
   assert.ok(Math.abs(hz.lowG - 426.667) < 0.01);
   assert.equal(hz.d, 648);
   assert.equal(hz.highG, 864);
+  assert.equal(hz.highA, 960);
   assert.ok(Math.abs(centsBetween(hz.b, 540) - 10) < 1e-9);
   assert.equal(nearestNote(725, buildTargets('pipe', 480)).target.name, 'E');
+});
+
+test('F with a drone harmonic behind it is not read as a flat low G', () => {
+  const sampleRate = 48000, seconds = 0.6;
+  for (const loud of [0.2, 0.3, 0.5]) {
+    const f = tone({ hz: 800, sampleRate, seconds }), drone = tone({ hz: 1200, sampleRate, seconds, timbre: [1], rms: 0.12 * loud, seed: 3 });
+    const live = run(new TunerEngine({ sampleRate }), f.map((v, i) => v + drone[i])).filter((r) => r.live);
+    assert.ok(live.length >= 8, `drone at ${loud}: only ${live.length} live readings`);
+    for (const r of live) assert.ok(r.note === 'F' && Math.abs(r.cents) < 3, `drone at ${loud}: ${r.note}, ${r.cents.toFixed(1)} cents`);
+  }
+  // A low G well flat, with nothing behind it, is still low G.
+  const flat = run(new TunerEngine({ sampleRate }), tone({ hz: 420 * 2 ** (-80 / 1200), sampleRate, seconds })).filter((r) => r.live);
+  assert.ok(flat.length >= 8 && flat.every((r) => r.note === 'Low G'));
 });
