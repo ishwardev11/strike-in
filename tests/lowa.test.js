@@ -7,7 +7,7 @@ import { TIMBRES, tone, whiteNoise, wobble, join, run } from './tones.js';
 const sampleRate = 48000;
 
 test('every note and drone reads exactly low A when in tune', () => {
-  for (const lowA of [466, 470, 480, 484]) {
+  for (const lowA of [466, 470, 480, 484, 500]) {
     for (const mode of Object.keys(MODES)) {
       for (const target of buildTargets(mode, lowA)) {
         const last = run(new TunerEngine({ sampleRate, mode, lowA }), tone({ hz: target.hz, sampleRate, seconds: 0.6 })).at(-1);
@@ -78,6 +78,13 @@ test('practice chanter and drone modes learn from the right chanter', () => {
   const practice = calibrate(tone({ hz: 238.5, sampleRate, seconds: 4 }), { mode: 'practice' });
   assert.ok(Math.abs(practice.hz - 477) <= 0.1);
   for (const mode of ['tenor', 'bass']) assert.ok(Math.abs(calibrate(tone({ hz: 482, sampleRate, seconds: 4 }), { mode }).hz - 482) <= 0.1);
+});
+
+test('a sharp low A can be learned up to 500, and not beyond', () => {
+  assert.equal(calibrate(tone({ hz: 499, sampleRate, seconds: 4 })).phase, 'done');
+  const beyond = calibrate(tone({ hz: 503, sampleRate, seconds: 4 }));
+  assert.equal(beyond.phase, 'failed');
+  assert.equal(beyond.reason, 'outside');
 });
 
 test('a flat practice chanter can be learned and names its notes correctly', () => {

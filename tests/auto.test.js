@@ -9,7 +9,7 @@ const auto = (config) => new Tuner({ sampleRate, mode: 'auto', lowA: 480, ...con
 const targets = (lowA) => ['pipe', 'tenor', 'bass'].flatMap((mode) => buildTargets(mode, lowA).map((t) => ({ ...t, mode })));
 
 test('recognises every chanter note and drone, in every tone and with noise', () => {
-  for (const lowA of [466, 480, 490]) {
+  for (const lowA of [466, 480, 500]) {
     for (const target of targets(lowA)) {
       for (const [name, timbre] of Object.entries(TIMBRES)) {
         for (const [detune, noise] of [[0, 0], [-20, 0.1], [20, 0.2]]) {

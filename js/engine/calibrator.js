@@ -11,7 +11,8 @@ const GAP_SEC = 0.25;      // a longer break in the sound means start again
 const WAIT_SEC = 12;
 const START_FRAMES = 5;
 const MAX_SPREAD_CENTS = 15; // range that holds 90% of the readings
-const NEAR_CENTS = 150;
+const NEAR_BELOW_CENTS = 150; // how far outside the limits still counts as an attempt at low A
+const NEAR_ABOVE_CENTS = 100; // less above, where B begins
 
 export class LowACalibrator {
   /** `limits` is the allowed low A as shown to the player; `divisor` is how far below it the mode sounds. */
@@ -37,8 +38,8 @@ export class LowACalibrator {
     const lowA = hz === null ? null : hz * this.divisor;
     const usable = lowA !== null && (status === 'ok' || status === 'out-of-range');
     const near = usable
-      && centsBetween(lowA, this.limits.min) > -NEAR_CENTS
-      && centsBetween(lowA, this.limits.max) < NEAR_CENTS;
+      && centsBetween(lowA, this.limits.min) > -NEAR_BELOW_CENTS
+      && centsBetween(lowA, this.limits.max) < NEAR_ABOVE_CENTS;
     if (usable && !near) this.other++;
 
     if (this.since === null) {
