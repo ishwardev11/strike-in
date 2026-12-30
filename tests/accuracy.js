@@ -4,7 +4,7 @@ import { TunerEngine } from '../js/engine/engine.js';
 import { MODES, buildTargets, centsBetween } from '../js/engine/scale.js';
 import { TIMBRES, tone, run } from './tones.js';
 
-const LOW_A = [465, 480, 500];
+const LOW_A = [440, 480, 500];
 
 /** Every live reading, not only the last, must be the right note within 2 cents. */
 function checkSteady({ mode, lowA, sampleRate, target, detune = 0, timbre, noise, label }) {

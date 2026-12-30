@@ -11,8 +11,10 @@ const GAP_SEC = 0.25;      // a longer break in the sound means start again
 const WAIT_SEC = 12;
 const START_FRAMES = 5;
 const MAX_SPREAD_CENTS = 15; // range that holds 90% of the readings
-const NEAR_BELOW_CENTS = 150; // how far outside the limits still counts as an attempt at low A
-const NEAR_ABOVE_CENTS = 100; // less above, where B begins
+// How far outside the limits still counts as an attempt at low A. On a 480 chanter,
+// low G is 80 cents below the lowest and B is 133 above the highest.
+const NEAR_BELOW_CENTS = 50;
+const NEAR_ABOVE_CENTS = 100;
 
 export class LowACalibrator {
   /** `limits` is the allowed low A as shown to the player; `divisor` is how far below it the mode sounds. */

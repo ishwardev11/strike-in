@@ -7,7 +7,7 @@ import { TIMBRES, tone, whiteNoise, wobble, join, run } from './tones.js';
 const sampleRate = 48000;
 
 test('every note and drone reads exactly low A when in tune', () => {
-  for (const lowA of [466, 470, 480, 484, 500]) {
+  for (const lowA of [440, 466, 470, 480, 484, 500]) {
     for (const mode of Object.keys(MODES)) {
       for (const target of buildTargets(mode, lowA)) {
         const last = run(new TunerEngine({ sampleRate, mode, lowA }), tone({ hz: target.hz, sampleRate, seconds: 0.6 })).at(-1);
@@ -80,7 +80,8 @@ test('practice chanter and drone modes learn from the right chanter', () => {
   for (const mode of ['tenor', 'bass']) assert.ok(Math.abs(calibrate(tone({ hz: 482, sampleRate, seconds: 4 }), { mode }).hz - 482) <= 0.1);
 });
 
-test('a sharp low A can be learned up to 500, and not beyond', () => {
+test('low A can be learned from 440 to 500, and not beyond', () => {
+  assert.equal(calibrate(tone({ hz: 441, sampleRate, seconds: 4 })).phase, 'done');
   assert.equal(calibrate(tone({ hz: 499, sampleRate, seconds: 4 })).phase, 'done');
   const beyond = calibrate(tone({ hz: 503, sampleRate, seconds: 4 }));
   assert.equal(beyond.phase, 'failed');
@@ -132,5 +133,6 @@ test('low A is refused when it should be', () => {
   assert.equal(reason(whiteNoise({ sampleRate, seconds: 13 })), 'nothing');
   assert.equal(reason(tone({ hz: 960, sampleRate, seconds: 13 })), 'wrong-note');
   assert.equal(reason(tone({ hz: 540, sampleRate, seconds: 13 })), 'wrong-note');
-  assert.equal(reason(tone({ hz: 455, sampleRate, seconds: 4 })), 'outside');
+  assert.equal(reason(tone({ hz: 420, sampleRate, seconds: 13 })), 'wrong-note');
+  assert.equal(reason(tone({ hz: 435, sampleRate, seconds: 4 })), 'outside');
 });
