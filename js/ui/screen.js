@@ -30,6 +30,7 @@ const LIFTED = {
 
 export const signed = (v) => { const r = Math.round(v); return r > 0 ? `+${r}` : r < 0 ? `\u2212${-r}` : '0'; };
 export const centWord = (v) => (Math.abs(Math.round(v)) === 1 ? 'cent' : 'cents');
+export const steadyText = (spread) => { const v = Math.max(1, Math.round(spread)); return `Steady to ${v} ${centWord(v)}`; };
 /** Touch the page only when something changed: cheap on a slow phone. */
 export const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const flag = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
@@ -121,7 +122,7 @@ export function createScreen() {
     },
 
     /** `status` is said instead of the hints once the sound has stopped. */
-    render(now, { drone, lowA, tolerance, held, status, last }) {
+    render(now, { drone, lowA, tolerance, held, status, played }) {
       flag($('main'), 'blank', !shown);
       flag($('main'), 'held', held);
       flag($('main'), 'isdrone', drone);
@@ -129,7 +130,7 @@ export function createScreen() {
       cells.forEach((cell, i) => {
         const hole = !lifted ? '' : lifted.includes(SCALE[i].name) ? 'open' : 'covered';
         if (cell.children[1].className !== hole) cell.children[1].className = hole;
-        const v = last[i] == null ? null : Math.round(last[i]);
+        const usual = played.get(SCALE[i].id), v = usual && Math.round(usual.cents);
         const cls = (shown?.noteId === SCALE[i].id ? 'now ' : '') + (v === null ? '' : Math.abs(v) > tolerance ? 'out' : 'in');
         if (cell.className !== cls) cell.className = cls;
         put(cell.lastChild, v === null ? '' : signed(v));
@@ -149,8 +150,7 @@ export function createScreen() {
 
       const move = tuned ? 'Don\u2019t move the slide' : flat ? 'Make the slide shorter' : 'Make the slide longer';
       put($('advice'), held ? status : drone ? move : '');
-      const steady = held || shown.steady == null ? null : Math.max(1, Math.round(shown.steady));
-      put($('steady'), steady === null ? '' : `Steady to ${steady} ${centWord(steady)}`);
+      put($('steady'), held || shown.steady == null ? '' : steadyText(shown.steady));
       if (drone) {
         $('tube').style.transform = `translateY(${Math.round(Math.max(-16, Math.min(24, shown.cents * 1.2)))}px)`;
         flag($('shorter'), 'show', flat);

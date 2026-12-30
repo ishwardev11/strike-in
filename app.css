@@ -80,6 +80,7 @@ h2{font-size:1.75rem;letter-spacing:-.01em;line-height:1.2}
 .item:active{transform:none}
 .item[aria-pressed=true],.item[aria-checked=true]{font-weight:700}
 .item small{color:var(--dim);font-size:1.0625rem;font-weight:400}
+.item .num{text-align:right}.item .num small{display:block}
 .step{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;margin:8px 0 16px}
 .step button{height:64px;border-radius:12px;background:var(--key);font-size:1.75rem}
 .step input{width:100%;min-width:0;color:inherit;background:none;border:0;padding:4px 0;font-family:inherit;user-select:text;-webkit-user-select:text;text-align:center;font-size:4rem;font-weight:700;letter-spacing:-.01em;line-height:1}

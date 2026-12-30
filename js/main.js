@@ -1,8 +1,9 @@
 import { MODES, SCALE, asLowA, buildTargets, centsBetween } from './engine/scale.js';
 import { AUTO } from './engine/tuner.js';
+import { NoteHistory } from './engine/history.js';
 import { Microphone } from './audio/microphone.js';
 import { toWav } from './audio/wav.js';
-import { createScreen, put, signed, centWord } from './ui/screen.js';
+import { createScreen, put, signed, centWord, steadyText } from './ui/screen.js';
 import { createSheet } from './ui/sheet.js';
 import { createOffline } from './offline.js';
 import { load, save } from './settings.js';
@@ -34,12 +35,12 @@ const usualScale = () => ({ ratioChoice: {}, offsets: {} });
 const scaleAllowed = (v) => Boolean(v?.ratioChoice && v.offsets)
   && Object.entries(v.ratioChoice).every(([id, i]) => SCALE.find((s) => s.id === id)?.ratios[i])
   && Object.entries(v.offsets).every(([id, c]) => id !== 'lowA' && SCALE.some((s) => s.id === id) && Number.isInteger(c) && Math.abs(c) <= MOST_OFFSET);
-const lowA = {}, scale = {}, last = {}; // by chanter; `last` holds cents for each note
+const lowA = {}, scale = {}, played = {}; // by chanter; `played` is what each note has read
 for (const id of chanters) {
   const { min, max, default: usual } = MODES[id].lowA;
   lowA[id] = load(`lowA.${id}`, (v) => v >= min && v <= max, usual);
   scale[id] = load(`scale.${id}`, scaleAllowed, usualScale());
-  last[id] = SCALE.map(() => null);
+  played[id] = new NoteHistory();
 }
 let pinned = null, locked = false, undo = null;
 
@@ -127,8 +128,7 @@ function showReading(reading) {
   const t = now();
   screen.update(reading, t);
   liveAt = t;
-  const i = SCALE.findIndex((s) => s.id === reading.noteId);
-  if (i >= 0) last[chanter()][i] = screen.reading.cents;
+  if (!drone()) played[chanter()].add(reading.noteId, reading.cents, reading.time);
 }
 
 /* ---------- Main screen ---------- */
@@ -148,7 +148,7 @@ function paint() {
   const held = screen.reading !== null && !paused && !locked && t - liveAt > HELD_AFTER_SEC;
   if (held) screen.line.lift(liveAt);
   screen.render(frozenAt, {
-    drone: drone(), lowA: lowA[chanter()], tolerance, last: last[chanter()], held, status: statusText(),
+    drone: drone(), lowA: lowA[chanter()], tolerance, played: played[chanter()], held, status: statusText(),
   });
   showMessage();
   if (openView === 'notes') showNoteValues();
@@ -231,7 +231,7 @@ function setLowA(value) {
   lowA[id] = next;
   save(`lowA.${id}`, next);
   // Notes already played have not changed, only what they are measured against.
-  last[id] = last[id].map((c) => (c === null ? null : c + by));
+  for (const note of SCALE) played[id].shift(note.id, by);
   screen.shift(by);
   mic.configure(config());
   lowAHint = learned = null;
@@ -246,7 +246,7 @@ function setScale(next) {
   const by = before.map((t, i) => centsBetween(t.hz, after[i].hz));
   scale[id] = next;
   save(`scale.${id}`, next);
-  last[id] = last[id].map((c, i) => (c === null ? null : c + by[i]));
+  SCALE.forEach((note, i) => played[id].shift(note.id, by[i]));
   const showing = SCALE.findIndex((s) => s.id === screen.reading?.noteId);
   if (showing >= 0) screen.shift(by[showing]);
   mic.configure(config());
@@ -342,7 +342,7 @@ const sheet = createSheet({
 });
 const offline = createOffline({
   // Never while the player is tuning, choosing something, or has readings to look at.
-  idle: () => !wanted && !busy && !openView && Object.values(last).every((notes) => notes.every((c) => c === null)),
+  idle: () => !wanted && !busy && !openView && Object.values(played).every((notes) => notes.empty),
   onChange: () => refresh('settings'),
 });
 async function showVersion() {
@@ -362,8 +362,8 @@ const VIEWS = {
     <div class="seg quick" role="radiogroup" aria-label="Quick pitches">${QUICK_PITCHES.map((x) => `<button data-hz="${x}" role="radio">${x}</button>`).join('')}</div>
     <p class="p" id="aHint" role="status"></p><button class="wide listen" id="listen" data-listen><i></i><span></span></button><button class="wide quiet" id="again" data-again hidden>Try again</button>`, showLowA],
 
-  notes: ['All notes', () => `<p class="p">${pinned ? `Staying on ${noteName(pinned)}. Tap it again for all notes.` : 'Tap a note to stay on it.'}</p>${
-    SCALE.toReversed().map(({ id, name }) => `<button class="item" data-pin="${id}" aria-pressed="${pinned === id}"><span>${name} <small>${pinned === id ? 'Pinned' : ''}</small></span><span class="num" id="v-${id}"></span></button>`).join('')
+  notes: ['All notes', () => `<p class="p">${pinned ? `Staying on ${noteName(pinned)}. Tap it again for all notes.` : 'Tap a note to stay on it.'} Each one shows its usual reading from your latest playing.</p>${
+    SCALE.toReversed().map(({ id, name }) => `<button class="item" data-pin="${id}" aria-pressed="${pinned === id}"><span>${name} <small>${pinned === id ? 'Pinned' : ''}</small></span><span class="num"><span id="v-${id}"></span><small id="s-${id}"></small></span></button>`).join('')
     }<button class="wide quiet" data-reset>${undo ? 'Undo reset' : 'Reset readings'}</button>`, showNoteValues],
 
   scale: ['Scale', () => `<p class="p">${MODES[chanter()].label}, measured from low A.</p>${
@@ -398,10 +398,11 @@ function microphoneText() {
 
 function showNoteValues() {
   if (openView !== 'notes') return;
-  SCALE.forEach(({ id }, i) => {
-    const c = last[chanter()][i];
-    put($(`v-${id}`), c === null ? 'Not played' : `${asLowA(c, lowA[chanter()]).toFixed(1)} Hz, ${signed(c)} ${centWord(c)}`);
-  });
+  for (const { id } of SCALE) {
+    const usual = played[chanter()].get(id), cents = usual?.cents;
+    put($(`v-${id}`), usual ? `${asLowA(cents, lowA[chanter()]).toFixed(1)} Hz, ${signed(cents)} ${centWord(cents)}` : 'Not played');
+    put($(`s-${id}`), usual && usual.spread !== null ? steadyText(usual.spread) : '');
+  }
 }
 
 function render(focus) {
@@ -453,10 +454,10 @@ $('body').onclick = (e) => {
     paint();
   } else if ('reset' in d) {
     const id = chanter();
-    if (undo) { last[undo.id] = undo.list; clearTimeout(undo.timer); undo = null; }
+    if (undo) { played[undo.id] = undo.list; clearTimeout(undo.timer); undo = null; }
     else {
-      undo = { id, list: last[id], timer: setTimeout(() => { undo = null; refresh('notes'); }, UNDO_MS) };
-      last[id] = SCALE.map(() => null);
+      undo = { id, list: played[id], timer: setTimeout(() => { undo = null; refresh('notes'); }, UNDO_MS) };
+      played[id] = new NoteHistory();
     }
     render('[data-reset]');
     paint();

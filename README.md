@@ -24,6 +24,8 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - The usual scale is 7/8, 1, 9/8, 5/4, 4/3, 3/2, 5/3, 7/4, 2. Low G is 7/8, not 8/9, because all the
   good pipers measured played it there. Low G, D and high G have other choices, and every note
   except low A can be moved by up to 40 cents. Each chanter keeps its own scale.
+- Beside each note is its usual (middle) reading over its last 10 seconds or so of playing, not the last moment heard. A note
+  held for a second well outside its old range is taken as moved, and its older readings are dropped.
 - Colour is used only for tuning: red, amber, then green. The words SHARP, FLAT and IN TUNE
   and the position of the line say the same without colour.
 - "Set from my low A" takes the median of the steadiest 3 seconds (listening for up to 6), refuses a spread above 15 cents, and asks before using it.
