@@ -118,7 +118,8 @@ export class PitchDetector {
   }
 
   /**
-   * Returns { hz, clarity } or null. Clarity is 1 for a perfectly repeating wave.
+   * Returns { hz, clarity, whole } or null. Clarity is 1 for a perfectly repeating wave.
+   * `whole` is the clarity of everything heard together, such as a tenor and the bass.
    * `chanter` is the range { min, max, lowF } to look for a chanter in behind drones, or null.
    * `lowF` is half of F, if F is one of the notes.
    */
@@ -165,7 +166,7 @@ export class PitchDetector {
       if (peak.value < 0.9 * first.value) break;
       period = peak.lag / count;
     }
-    return { hz: this.sampleRate / period, clarity: Math.min(1, first.clarity ?? first.value) };
+    return { hz: this.sampleRate / period, clarity: Math.min(1, first.clarity ?? first.value), whole: Math.min(1, best) };
   }
 
   #behindDrones(peaks, best, { min, max, lowF }) {

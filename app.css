@@ -76,6 +76,8 @@ header button{display:flex;align-items:center;gap:6px;font-size:1.25rem}header b
 .card .bead{position:absolute;top:0;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:currentColor;transition:left .2s ease-out}
 .card.none>:not(.name,.advice){display:none}.card.none{align-content:center;color:var(--dim)}.card.none .advice{grid-area:2/1/3/3}
 .drones.held .card{opacity:.6}
+/* One number is enough unless cents are asked for */
+main:not(.showcents) .reading .num{display:none}main:not(.isdrone) #hz{font-size:86px}
 /* The last reading, kept after the sound stops */
 #note,#hz{transition:fill .2s}.held #note,.held #hz{fill:var(--dim)}
 .held .tuned .fill{opacity:.75}

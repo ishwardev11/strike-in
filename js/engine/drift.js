@@ -22,7 +22,7 @@ export class LowADrift {
     const out = Math.max(LEAST_CENTS, tolerance);
     if (Math.abs(usual.cents) <= tolerance) this.matched = true;
     if (!this.matched || Math.abs(usual.cents) <= out) return null;
-    const hz = Math.round(asLowA(usual.cents, lowA) * 10) / 10;
+    const hz = Math.round(asLowA(usual.cents, lowA));
     if (hz < limits.min || hz > limits.max) return null;
     return this.declined !== null && Math.abs(centsBetween(hz, this.declined)) < LEAST_CENTS ? null : hz;
   }

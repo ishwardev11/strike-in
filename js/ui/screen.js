@@ -39,7 +39,17 @@ const LIFTED = {
 
 export const signed = (v) => { const r = Math.round(v); return r > 0 ? `+${r}` : r < 0 ? `\u2212${-r}` : '0'; };
 export const centWord = (v) => (Math.abs(Math.round(v)) === 1 ? 'cent' : 'cents');
-export const steadyText = (spread) => { const v = Math.max(1, Math.round(spread)); return `Steady to ${v} ${centWord(v)}`; };
+const STEADY_CENTS = 5; // wandering less than this either way is called steady
+export const isSteady = (spread) => Math.round(spread) <= STEADY_CENTS;
+export const steadyText = (spread, showCents) => {
+  if (!showCents) return isSteady(spread) ? 'Steady' : 'Unsteady';
+  const v = Math.max(1, Math.round(spread));
+  return `Steady to ${v} ${centWord(v)}`;
+};
+/** What a chanter note reads. From whole cents, which also choose the word, so 481 is never both in tune and sharp. */
+export const wholeReading = (cents, lowA) => asLowA(Math.round(cents), lowA).toFixed(0);
+/** Rounds to `step`, but keeps the number on screen until it has really moved, so it does not flicker. */
+export const settle = (was, value, step) => (was !== null && Math.abs(value - was) <= 0.7 * step ? was : Math.round(value / step) * step);
 /** Touch the page only when something changed: cheap on a slow phone. */
 export const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 export const flag = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
@@ -99,7 +109,7 @@ export function createScreen() {
     update({ noteId, cents, steady }, now) {
       if (shown?.noteId !== noteId) {
         line.lift(now);
-        shown = { noteId, cents, number: Math.round(cents) };
+        shown = { noteId, cents, number: Math.round(cents), reads: null };
       } else {
         shown.cents += (cents - shown.cents) * (1 - Math.exp(-(now - lastAt) / SMOOTH_SEC));
         // The number needs a real move to change, so it does not flicker.
@@ -115,7 +125,7 @@ export function createScreen() {
     shift(byNote) {
       const by = shown ? byNote(shown.noteId) : 0;
       line.shift(by, byNote);
-      if (shown) { shown.cents += by; shown.number = Math.round(shown.cents); }
+      if (shown) { shown.cents += by; shown.number = Math.round(shown.cents); shown.reads = null; }
     },
 
     clear() {
@@ -126,7 +136,8 @@ export function createScreen() {
     },
 
     /** `status` is said instead of the hints once the sound has stopped. */
-    render(now, { drone, lowA, tolerance, held, status, played }) {
+    render(now, { drone, lowA, tolerance, showCents, held, status, played }) {
+      flag($('main'), 'showcents', showCents);
       flag($('main'), 'blank', !shown);
       flag($('main'), 'held', held);
       flag($('main'), 'isdrone', drone);
@@ -137,7 +148,7 @@ export function createScreen() {
         const usual = played.get(SCALE[i].id), v = usual && Math.round(usual.cents);
         const cls = (shown?.noteId === SCALE[i].id ? 'now ' : '') + (v === null ? '' : Math.abs(v) > tolerance ? 'out' : 'in');
         if (cell.className !== cls) cell.className = cls;
-        put(cell.lastChild, v === null ? '' : signed(v));
+        put(cell.lastChild, v === null ? '' : showCents ? signed(v) : wholeReading(v, lowA));
       });
       if (zoned !== tolerance) $('zone').setAttribute('d', arc(-(zoned = tolerance), tolerance));
       if (!shown) return;
@@ -150,11 +161,13 @@ export function createScreen() {
       put($('word'), tuned ? 'IN TUNE' : flat ? 'FLAT' : 'SHARP');
       put($('cents'), signed(shown.number));
       put($('cents').nextElementSibling, ` ${centWord(shown.number)}`);
-      put($('hz'), asLowA(shown.cents, lowA).toFixed(1));
+      // Blowing moves a chanter note by more than a tenth. Drones hold still, and a tenth can be heard.
+      if (drone) shown.reads = settle(shown.reads, asLowA(shown.cents, lowA), 0.1);
+      put($('hz'), drone ? shown.reads.toFixed(1) : wholeReading(shown.number, lowA));
 
       const move = tuned ? 'Don\u2019t move the slide' : flat ? 'Make the slide shorter' : 'Make the slide longer';
       put($('advice'), held ? status : drone ? move : '');
-      put($('steady'), held || shown.steady == null ? '' : steadyText(shown.steady));
+      put($('steady'), held || shown.steady == null ? '' : steadyText(shown.steady, showCents));
       if (drone) {
         $('tube').style.transform = `translateY(${Math.round(Math.max(-16, Math.min(24, shown.cents * 1.2)))}px)`;
         flag($('shorter'), 'show', flat);

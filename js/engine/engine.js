@@ -5,6 +5,7 @@ import { PitchDetector } from './detector.js';
 import { NoteTracker } from './tracker.js';
 import { Steadiness } from './steadiness.js';
 import { LowACalibrator } from './calibrator.js';
+import { LouderDrone } from './louder.js';
 
 const QUIET_DB = -55;
 const MIN_CLARITY = 0.85;
@@ -51,6 +52,7 @@ export class TunerEngine {
     this.range = only ? pinnedRange(only) : acceptedRange(mode, targets);
     this.noteId = null;
     this.steadiness = new Steadiness();
+    this.louder?.reset();
     if (mode === this.mode) {
       this.tracker.clear();
       return;
@@ -69,8 +71,12 @@ export class TunerEngine {
     this.rumble = new HighPass(HIGHPASS_HZ, this.sampleRate);
     const { voiceHz } = MODES[mode];
     this.voice = voiceHz ? new HighPass(voiceHz, this.sampleRate) : null;
+    this.louder = MODES[mode].drone ? new LouderDrone(this.sampleRate, size) : null;
     this.voiced = voiceHz ? new Float32Array(size) : this.filtered;
   }
+
+  /** Let another engine decide which drone is louder, so the two never disagree. */
+  followLouder(engine) { this.follows = engine.louder; }
 
   /** Listen for low A. Progress and the result arrive in each reading's `calibration`. */
   startCalibration() {
@@ -118,17 +124,28 @@ export class TunerEngine {
     for (let i = 0; i < n; i++) sum += this.filtered[i] ** 2;
     const levelDb = 10 * Math.log10(sum / n + 1e-12);
 
-    let status = 'ok', heard = null;
+    const time = this.samples / this.sampleRate;
+    let status = 'ok', heard = null, tenorLouder = false;
     // Loud, distorted sound is read like any other: pipers hold the phone right against
     // the pipe, and distortion does not move the pitch.
     if (levelDb < QUIET_DB) status = 'quiet';
     else {
       heard = this.detector.detect(this.voiced, this.voice ? this.range : null);
+      // A bass behind a tenor makes it look unclear, although the two together are not.
+      if (heard && this.mode === 'tenor') heard.clarity = heard.whole;
+      // A tenor with a quieter bass behind it is heard an octave low.
+      if (this.louder && heard) {
+        const inRange = this.mode === 'bass' ? heard.hz : heard.hz * 2;
+        if (inRange >= this.range.min && inRange <= this.range.max) {
+          tenorLouder = this.follows ? this.follows.tenor : this.louder.push(this.filtered, heard.hz, time);
+          if (tenorLouder && this.mode === 'tenor') heard = { ...heard, hz: heard.hz * 2 };
+        }
+      }
       if (!heard || heard.clarity < (this.voice ? MIN_CLARITY_DRONES : MIN_CLARITY)) status = 'unclear';
       else if (heard.hz < this.range.min || heard.hz > this.range.max) status = 'out-of-range';
     }
 
-    const time = this.samples / this.sampleRate;
+    if (status === 'quiet') this.louder?.reset();
     let live = false;
     if (status === 'ok') live = this.tracker.push(heard, time);
     else this.tracker.interrupt();
@@ -143,7 +160,7 @@ export class TunerEngine {
       if (this.calibrator.finished) this.calibrator = null;
     }
     return {
-      time, status, live, levelDb, steady, calibration,
+      time, status, live, levelDb, steady, calibration, tenorLouder,
       mode: this.mode, lowA: this.lowA,
       clarity: heard?.clarity ?? 0,
       heardHz: heard?.hz ?? null, // this frame alone, before any checks

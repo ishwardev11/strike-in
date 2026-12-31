@@ -35,6 +35,7 @@ export class Tuner {
       for (const id of ids) this.engines[id].configure({ mode: id, ...config });
     } else {
       this.engines = Object.fromEntries(ids.map((id) => [id, new TunerEngine({ sampleRate: this.sampleRate, mode: id, ...config })]));
+      if (mode === AUTO && this.engines.bass) this.engines.tenor.followLouder(this.engines.bass);
       this.current = ids[0];
     }
     this.practice = mode === AUTO && !config.pinned ? new PracticeSpotter() : null;
@@ -62,18 +63,27 @@ export class Tuner {
     const all = Object.entries(this.engines).flatMap(([id, engine]) => engine.process(input).map((r) => [id, r]));
     all.sort((a, b) => a[1].time - b[1].time);
     const out = [];
-    for (const [id, reading] of all) {
+    for (const [id, found] of all) {
+      // The bass gives way when a tenor is louder, but stays on screen until the tenor can be shown.
+      const giveWay = id === 'bass' && this.mode === AUTO && found.tenorLouder
+        && (this.current !== 'bass' || this.#ready('tenor', found.time));
+      const reading = giveWay ? { ...found, live: false } : found;
       this.latest[id] = reading;
       if (id === 'tenor' && this.practice) this.heardPractice = this.practice.push(reading, Boolean(this.latest.pipe?.live));
       this.liveSince[id] = reading.live ? this.liveSince[id] ?? reading.time : null;
       if (reading.calibration) this.calibration = reading.calibration;
       if (id !== this.current && !this.latest[this.current]?.live
-        && reading.live && reading.time - this.liveSince[id] >= SWITCH_SEC[id]) this.current = id;
+        && this.#ready(id, reading.time)) this.current = id;
       if (id !== this.current) continue;
       out.push({ ...reading, mode: this.mode, instrument: id, status: this.#status(reading), practice: this.heardPractice, calibration: this.calibration });
       this.calibration = null;
     }
     return out;
+  }
+
+  /** Whether a sound has lasted long enough to take over. */
+  #ready(id, time) {
+    return Boolean(this.latest[id]?.live) && time - this.liveSince[id] >= SWITCH_SEC[id];
   }
 
   #together(input) {

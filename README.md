@@ -18,9 +18,13 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 - Loud, clipped sound is read like any other, with no warning. Pipers tune with the phone right against the pipe, and clipping does not move the pitch.
 - The detector searches the full range, then refuses pitches outside the mode. Searching
   only the mode's range would misread a tenor drone as a bass drone.
+- A tenor with a quieter bass behind it repeats as slowly as the bass, so the louder of the two is judged by the bass's odd
+  harmonics (`js/engine/louder.js`). Settings were chosen on mixtures of real drones.
 - The hold time is the longer of 100 ms, or 50 ms plus the analysis window.
 - Every note and drone is shown against low A: with low A at 480, each one reads 480 when it
   is in tune. The engine works in true frequencies and converts only for display.
+- Chanter notes and low A are whole numbers, because blowing moves a note by more than a tenth. Drones keep one decimal,
+  because a tenth can be heard between two tenors. Cents are hidden unless "Show cents" is on; the Scale screen always uses them.
 - Low A is always written at pipe chanter pitch, from 440 to 500, also for the practice chanter.
 - The usual scale is 7/8, 1, 9/8, 5/4, 4/3, 3/2, 5/3, 7/4, and high A 12 cents below 2. Low G is 7/8, not 8/9, because all the
   good pipers measured played it there. High A is below the octave because nearly all of them played it 8 to 18
