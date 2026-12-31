@@ -447,7 +447,8 @@ const VIEWS = {
       ? `<button class="wide quiet" data-record ${recording ? 'disabled' : ''}>${recording ? 'Recording. Keep playing' : `Save a ${RECORD_SECONDS}-second test recording`}</button><button class="wide quiet" data-stop>Stop listening</button>` : ''}</fieldset>
     <fieldset><legend>App</legend><p class="p">${appText()}</p>${
       offline.updateReady ? '<button class="wide" data-update>Update to the new version</button>' : ''}${
-      offline.canInstall ? '<button class="wide" data-install>Install on this phone</button>' : ''}<p class="p" id="version"></p></fieldset>`, showVersion],
+      offline.canInstall ? '<button class="wide" data-install>Install on this phone</button>' : ''}${
+      offline.needsChrome ? '<button class="wide" data-copy>Copy the link</button>' : ''}<p class="p" id="version"></p></fieldset>`, showVersion],
 };
 
 /** For working out layout faults from a screenshot. */
@@ -456,8 +457,16 @@ function appText() {
   const where = offline.installed ? 'Installed on this phone.' : 'You\u2019re using it in the browser, not as an installed app.';
   const kept = offline.saved ? ' It works without internet.'
     : offline.failed ? ' This browser couldn\u2019t save it for offline use, so it needs internet to open.' : ' Getting it ready to work without internet.';
-  const how = offline.installed || offline.canInstall ? '' : ' To put it on your home screen, open the browser\u2019s menu and choose Install app or Add to Home screen.';
+  const how = offline.installed || offline.canInstall ? ''
+    : offline.needsChrome ? ' To install it, open this page in Chrome, tap \u22ee, then Add to Home screen, then Install. Other browsers may only add a shortcut.'
+    : ' To put it on your home screen, open the browser\u2019s menu and choose Install app or Add to Home screen.';
   return where + kept + how;
+}
+
+async function copyLink(button) {
+  const link = location.origin + location.pathname;
+  try { await navigator.clipboard.writeText(link); button.textContent = 'Copied. Paste it into Chrome'; }
+  catch { button.textContent = link; } // not allowed to copy, so show it to type in
 }
 
 function microphoneText() {
@@ -550,6 +559,7 @@ $('body').onclick = (e) => {
   } else if ('record' in d) { recording = true; mic.record(RECORD_SECONDS); render(); }
   else if ('update' in d) offline.update();
   else if ('install' in d) offline.install();
+  else if ('copy' in d) copyLink(e.target.closest('[data-copy]'));
   else if ('stop' in d) { wanted = false; if (locked) setLocked(false); sync(); sheet.close(); }
 };
 

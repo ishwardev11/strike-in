@@ -2,6 +2,11 @@
 
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
+/** On Android only Chrome installs dependably. Brave and others may just add a shortcut, or nothing. */
+export function needsChrome({ userAgent, userAgentData }) {
+  return /Android/.test(userAgent) && !userAgentData?.brands?.some(({ brand }) => brand === 'Google Chrome');
+}
+
 /**
  * `idle()` says whether the page can be reloaded without disturbing the player.
  * `onChange()` is called when anything below has changed.
@@ -13,7 +18,8 @@ export function createOffline({ idle, onChange }) {
     get saved() { return saved; },
     get failed() { return failed; },
     get updateReady() { return replaced || Boolean(registration?.waiting && sw.controller); },
-    get canInstall() { return prompt !== null; },
+    get needsChrome() { return !app.installed && needsChrome(navigator); },
+    get canInstall() { return prompt !== null && !app.needsChrome; },
     get installed() { return matchMedia('(display-mode: standalone)').matches; },
     async version() { return (await caches.keys()).find((name) => name.startsWith('strike-in-'))?.slice(10) ?? ''; },
 

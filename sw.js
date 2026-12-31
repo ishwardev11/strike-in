@@ -3,7 +3,7 @@
 // Every file is checked against its fingerprint before it is kept, so the phone never
 // holds a mixture of two versions. `npm run stamp` rewrites the list below.
 /* files */
-const VERSION = 'dc5d0e8';
+const VERSION = '4b166b4';
 const FILES = {
   "app.css": "sha256-l9NuBVQL9iPi4effKDTxeOrc+mGfAD0n7N+JhJDDJXk=",
   "app.webmanifest": "sha256-VWxGiSOLQN1F8skJsma+/xsSUW2lIXevB34+UqZty3o=",
@@ -32,8 +32,8 @@ const FILES = {
   "js/engine/steadiness.js": "sha256-UjdVxXmgTiQZSJWjmFzjFhnRLknxk/HnNlqzQS5Hw/s=",
   "js/engine/tracker.js": "sha256-5ePwCnJ+LyI8sXGDP5qmuw4bJ4hQjtOJ9+h6UTDDPzI=",
   "js/engine/tuner.js": "sha256-nK1s8xJEHBD2blW9G1fQN+XpfOuRG+bFLBgKRK/jvfs=",
-  "js/main.js": "sha256-nm48+Ah3Nc31cg6KKOn4utslQSQIlwZ8mfO6fAxAxPI=",
-  "js/offline.js": "sha256-rTtyFRlXx/V3jEn8lqtL2QPxyMMDUSlJws5Diomcj/U=",
+  "js/main.js": "sha256-DypnHQ1wxJULZEv84FUKND0GQ0MX9w9QJfeZUuRsLUk=",
+  "js/offline.js": "sha256-B+zxABxCy+Hat8HAyI9uRKRnyCGnYbah+0clbb8gBQ4=",
   "js/settings.js": "sha256-79i4cQzL/W44xBdWhPq0GU6xYTb/R2ZGJYigXvm6o5U=",
   "js/ui/drone-cards.js": "sha256-KZSKmY7BDHqtr8oQQTsfE9O/pmGO3GjeK33vRdqGq+Q=",
   "js/ui/pitch-line.js": "sha256-cY87sIZm5xhhQpSScvDRFRhnvMXL5xkhqWWf58rd7aw=",
