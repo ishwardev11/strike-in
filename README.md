@@ -14,7 +14,9 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
 
 ## Decisions
 - The app opens from the phone, not the internet. A new version is fetched in the background and used at once if nobody is tuning, otherwise when the tuner is next idle. Each file is checked against its fingerprint, so versions never mix.
-- Chromium browsers only: Chrome, Brave, Samsung Internet.
+- Android: Chrome, Brave, Samsung Internet. iPhone and iPad: Safari, iOS 16.4 or later. Not yet tried on a real iPhone.
+- If the microphone says it is running but no sound comes, as phones do after a call, the app restarts it once by itself, then
+  asks for a tap. After a fault, sound goes to the engine by way of the page, in case the direct route is what failed.
 - Loud, clipped sound is read like any other, with no warning. Pipers tune with the phone right against the pipe, and clipping does not move the pitch.
 - The detector searches the full range, then refuses pitches outside the mode. Searching
   only the mode's range would misread a tenor drone as a bass drone.

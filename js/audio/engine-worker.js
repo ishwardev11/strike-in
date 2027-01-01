@@ -4,6 +4,7 @@ import { Tuner } from '../engine/tuner.js';
 
 let engine = null;
 let recording = null;
+let port = null; // kept here because Safari can discard a port nothing refers to
 
 function onAudio({ data: samples }) {
   for (const reading of engine.process(samples)) postMessage({ type: 'reading', reading });
@@ -20,7 +21,10 @@ function onAudio({ data: samples }) {
 onmessage = ({ data }) => {
   if (data.type === 'start') {
     engine = new Tuner(data.config);
-    data.port.onmessage = onAudio;
+    port = data.port;
+    port.onmessage = onAudio;
+  } else if (data.type === 'audio') {
+    if (engine) onAudio({ data: data.samples });
   } else if (data.type === 'configure') {
     engine?.configure(data.config);
   } else if (data.type === 'calibrate') {

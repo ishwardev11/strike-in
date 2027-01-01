@@ -20,7 +20,7 @@ export function createOffline({ idle, onChange }) {
     get updateReady() { return replaced || Boolean(registration?.waiting && sw.controller); },
     get needsChrome() { return !app.installed && needsChrome(navigator); },
     get canInstall() { return prompt !== null && !app.needsChrome; },
-    get installed() { return matchMedia('(display-mode: standalone)').matches; },
+    get installed() { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; },
     async version() { return (await caches.keys()).find((name) => name.startsWith('strike-in-'))?.slice(10) ?? ''; },
 
     /** Moves to the new version, which reloads the page. */

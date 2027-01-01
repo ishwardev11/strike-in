@@ -6,7 +6,8 @@ class Capture extends AudioWorkletProcessor {
     super();
     this.block = new Float32Array(BLOCK);
     this.at = 0;
-    this.port.onmessage = (e) => { this.out = e.data; };
+    // Straight to the worker, or by way of the page on a phone where that does not work.
+    this.port.onmessage = (e) => { this.out = e.data === 'page' ? this.port : e.data; };
   }
 
   process([input]) {

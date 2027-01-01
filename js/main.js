@@ -10,12 +10,14 @@ import { createDroneCards } from './ui/drone-cards.js';
 import { createKeptRow } from './ui/kept-row.js';
 import { createSheet } from './ui/sheet.js';
 import { createOffline } from './offline.js';
+import { isApple } from './platform.js';
 import { load, save } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const RECORD_SECONDS = 10;
 const HELD_AFTER_SEC = 0.4;
 const UNDO_MS = 6000;
+const RESTART_AGAIN_MS = 30000;  // a microphone that fails again sooner than this needs the player
 const TOLERANCES = { 2: 'Strict', 4: 'Close', 5: 'Normal', 10: 'Relaxed' }; // cents
 const MOST_OFFSET = 40;          // cents a note can be moved by hand
 const LOW_A_JUMP = 5;            // hertz, while + or - is held
@@ -58,6 +60,7 @@ let pinned = null, locked = false, undo = null;
 let wanted = false;              // the player wants to listen
 let listening = false;           // the microphone is running
 let busy = false;
+let restart = false, restartedAt = -Infinity; // the microphone failed and is being started again
 let message = null;              // why listening stopped
 let hardware = null;             // what the phone applied
 let recording = false;
@@ -84,6 +87,13 @@ const mic = new Microphone({
     refresh('settings');
   },
   onPaused(text) { message = text; endCalibration('Listening stopped. Try again.'); showState(); },
+  onFault(text) {
+    const again = performance.now() - restartedAt > RESTART_AGAIN_MS;
+    if (!again) { message = text; endCalibration('Listening stopped. Try again.'); showState(); return; }
+    restartedAt = performance.now();
+    restart = true;
+    sync();
+  },
   onResumed() { if (listening && message) { message = null; showState(); } },
 });
 
@@ -92,8 +102,9 @@ async function sync() {
   if (busy) return;
   busy = true;
   showState();
-  while ((wanted && !document.hidden) !== listening) {
+  while ((wanted && !document.hidden) !== listening || (restart && listening)) {
     if (listening) {
+      restart = false;
       listening = recording = false;
       endCalibration('Listening stopped. Try again.');
       await mic.stop();
@@ -116,6 +127,7 @@ async function sync() {
 async function start() {
   if (message && listening) { wanted = false; await sync(); }
   message = null;
+  restart = false;
   wanted = true;
   await sync();
 }
@@ -274,6 +286,7 @@ function forgetReading() {
 }
 
 function processingWarning() {
+  if (hardware?.headset) return 'This is a headset\u2019s microphone. Disconnect it so the phone\u2019s own microphone is used.';
   const on = hardware?.processing.filter((p) => p.state === 'on').map((p) => p.label.toLowerCase()) ?? [];
   return on.length ? `This phone kept ${on.join(' and ')} on, so readings may be wrong.` : '';
 }
@@ -471,6 +484,7 @@ function appText() {
   const kept = offline.saved ? ' It works without internet.'
     : offline.failed ? ' This browser couldn\u2019t save it for offline use, so it needs internet to open.' : ' Getting it ready to work without internet.';
   const how = offline.installed || offline.canInstall ? ''
+    : isApple(navigator) ? ' To put it on your home screen, tap Share, then Add to Home Screen.'
     : offline.needsChrome ? ' To install it, open this page in Chrome, tap \u22ee, then Add to Home screen, then Install. Other browsers may only add a shortcut.'
     : ' To put it on your home screen, open the browser\u2019s menu and choose Install app or Add to Home screen.';
   return where + kept + how;
