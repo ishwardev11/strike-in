@@ -1,11 +1,13 @@
 import { MODES, SCALE, asLowA, buildTargets, centsBetween, timesLowA } from './engine/scale.js';
 import { AUTO, TOGETHER } from './engine/tuner.js';
 import { NoteHistory } from './engine/history.js';
-import { LowADrift } from './engine/drift.js';
+import { LowADrift, playedLowA } from './engine/drift.js';
+import { KeptDrones } from './engine/kept-drones.js';
 import { Microphone } from './audio/microphone.js';
 import { toWav } from './audio/wav.js';
 import { createScreen, put, signed, centWord, isSteady, steadyText, wholeReading } from './ui/screen.js';
 import { createDroneCards } from './ui/drone-cards.js';
+import { createKeptRow } from './ui/kept-row.js';
 import { createSheet } from './ui/sheet.js';
 import { createOffline } from './offline.js';
 import { load, save } from './settings.js';
@@ -50,6 +52,7 @@ for (const id of chanters) {
   played[id] = new NoteHistory();
   drift[id] = new LowADrift();
 }
+let kept = new KeptDrones();
 let pinned = null, locked = false, undo = null;
 
 let wanted = false;              // the player wants to listen
@@ -145,7 +148,8 @@ function showReading(reading) {
   const t = now();
   screen.update(reading, t);
   liveAt = t;
-  if (!drone()) played[chanter()].add(reading.noteId, reading.cents, reading.time);
+  if (drone()) kept.add(reading);
+  else played[chanter()].add(reading.noteId, reading.cents, reading.time);
   if (reading.noteId === 'lowA') noticeDrift();
 }
 
@@ -189,6 +193,7 @@ function noticeDrift() {
 /* ---------- Main screen ---------- */
 const screen = createScreen();
 const cards = createDroneCards();
+const keptRow = createKeptRow($('kept'));
 const heard = () => (together() ? cards.heard : screen.reading !== null);
 
 function statusText() {
@@ -208,6 +213,7 @@ function paint() {
   else screen.render(frozenAt, {
     drone: drone(), lowA: lowA[chanter()], tolerance, showCents, played: played[chanter()], held, status: statusText(),
   });
+  if (mode === AUTO) keptRow.render(kept, { lowA: lowA.pipe, tolerance, showCents, now: drone() && !held ? screen.reading?.noteId : null });
   showMessage();
   if (openView === 'notes') showNoteValues();
 }
@@ -244,6 +250,7 @@ function showState() {
   $('mode').firstChild.textContent = CHOICES[mode];
   $('lowA').lastChild.textContent = lowA[chanter()];
   $('main').classList.toggle('together', together());
+  $('main').classList.toggle('auto', mode === AUTO);
   $('main').classList.toggle('idle', !ready);
   $('main').classList.toggle('locked', locked);
   $('lock').disabled = busy;
@@ -299,6 +306,7 @@ function setLowA(value) {
   for (const note of SCALE) played[id].shift(note.id, by);
   screen.shift(() => by);
   cards.shift(by);
+  if (id === 'pipe') kept.shift(by);
   mic.configure(config());
   lowAHint = learned = null;
   showLowA();
@@ -343,6 +351,7 @@ function setTheme() {
 
 /* ---------- Learning low A ---------- */
 let lowAHint = null, learned = null; // learned: a low A waiting for the player's yes
+let fromPlaying = null; // the low A being played, worked out as the sheet opens so the button does not move under a finger
 async function toggleCalibration() {
   if (calibrating) { endCalibration(null); return; }
   lowAHint = learned = null;
@@ -394,6 +403,10 @@ function showLowA() {
   $('aHint').classList.toggle('strong', lowAHint !== null);
   for (const b of $('body').querySelectorAll('[data-hz]')) b.setAttribute('aria-checked', Number(b.dataset.hz) === value);
   $('again').hidden = learned === null;
+  const offered = fromPlaying !== null && fromPlaying !== value && !calibrating && learned === null;
+  $('use').hidden = !offered;
+  put($('use'), `Use ${fromPlaying}, from your playing`);
+  button.classList.toggle('quiet', offered);
   put(button.lastChild, learned !== null ? `Use ${learned}`
     : !calibrating ? 'Set from my low A'
     : !listening ? 'Starting the microphone'
@@ -409,7 +422,7 @@ const sheet = createSheet({
 });
 const offline = createOffline({
   // Never while the player is tuning, choosing something, or has readings to look at.
-  idle: () => !wanted && !busy && !openView && Object.values(played).every((notes) => notes.empty),
+  idle: () => !wanted && !busy && !openView && kept.empty && Object.values(played).every((notes) => notes.empty),
   onChange: () => refresh('settings'),
 });
 async function showVersion() {
@@ -427,7 +440,7 @@ const VIEWS = {
   lowA: ['Low A', () => `<p class="p">${drone() ? 'Drones are tuned to the pipe chanter\u2019s low A.' : MODES[instrument].label}</p>
     <div class="step"><button data-step="-1" aria-label="Lower by 1 hertz">\u2212</button><input class="num" id="aOut" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Low A in hertz"><button data-step="1" aria-label="Raise by 1 hertz">+</button></div>
     <div class="seg quick" role="radiogroup" aria-label="Quick pitches">${QUICK_PITCHES.map((x) => `<button data-hz="${x}" role="radio">${x}</button>`).join('')}</div>
-    <p class="p" id="aHint" role="status"></p><button class="wide listen" id="listen" data-listen><i></i><span></span></button><button class="wide quiet" id="again" data-again hidden>Try again</button>`, showLowA],
+    <p class="p" id="aHint" role="status"></p><button class="wide" id="use" data-use hidden></button><button class="wide listen" id="listen" data-listen><i></i><span></span></button><button class="wide quiet" id="again" data-again hidden>Try again</button>`, showLowA],
 
   notes: ['All notes', () => `<p class="p">${pinned ? `Staying on ${noteName(pinned)}. Tap it again for all notes.` : 'Tap a note to stay on it.'} Each one shows its usual reading from your latest playing.</p>${
     SCALE.toReversed().map(({ id, name }) => `<button class="item" data-pin="${id}" aria-pressed="${pinned === id}"><span>${name} <small>${pinned === id ? 'Pinned' : ''}</small></span><span class="num"><span id="v-${id}"></span><small id="s-${id}"></small></span></button>`).join('')
@@ -499,6 +512,7 @@ for (const [id, view] of [['mode', 'mode'], ['lowA', 'lowA'], ['strip', 'notes']
   $(id).onclick = () => {
     if (openView === 'lowA' && view !== 'lowA') endCalibration(null);
     openView = view;
+    if (view === 'lowA') fromPlaying = playedLowA(played[chanter()].get('lowA'), { lowA: lowA[chanter()], limits: MODES[chanter()].lowA });
     render();
     $('body').scrollTop = 0;
     sheet.open($(id));
@@ -518,7 +532,12 @@ $('body').onclick = (e) => {
   else if ('usual' in d) setScale(usualScale());
   else if (d.step) { if (!repeated) stepLowA(Number(d.step)); }
   else if (d.hz) { endCalibration(null); setLowA(Number(d.hz)); }
-  else if ('listen' in d && learned !== null) {
+  else if ('use' in d) {
+    setLowA(fromPlaying);
+    lowAHint = `Low A is now ${fromPlaying}.`;
+    showLowA();
+    $('listen').focus({ preventScroll: true });
+  } else if ('listen' in d && learned !== null) {
     const hz = learned;
     setLowA(hz);
     lowAHint = `Low A is now ${hz}.`;
@@ -533,10 +552,11 @@ $('body').onclick = (e) => {
     paint();
   } else if ('reset' in d) {
     const id = chanter();
-    if (undo) { played[undo.id] = undo.list; clearTimeout(undo.timer); undo = null; }
+    if (undo) { played[undo.id] = undo.list; kept = undo.kept; clearTimeout(undo.timer); undo = null; }
     else {
-      undo = { id, list: played[id], timer: setTimeout(() => { undo = null; refresh('notes'); }, UNDO_MS) };
+      undo = { id, list: played[id], kept, timer: setTimeout(() => { undo = null; refresh('notes'); }, UNDO_MS) };
       played[id] = new NoteHistory();
+      if (id === 'pipe') kept = new KeptDrones();
     }
     render('[data-reset]');
     paint();

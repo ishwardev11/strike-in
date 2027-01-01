@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Mockup, not part of the app: the real screen and styles with made-up readings.
+     ?v=now, chanter, tenor or lowA -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: drones in view</title>
+<link rel="stylesheet" href="../app.css">
+<style>
+:root{--spare:0px}
+.new main{grid-template-rows:auto auto minmax(180px,1fr) auto auto}
+.new .btns{grid-area:5/1/6/3}
+.last{grid-area:4/1/5/3;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px 16px 0}
+.last div{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:0 6px 0 14px;border-radius:20px;background:var(--panel);font-size:1.25rem;line-height:1;white-space:nowrap}
+.last b{font-weight:500;color:var(--dim);padding:3px 0;border-bottom:3px solid transparent}
+.last .now b{font-weight:700;color:var(--fg);border-color:var(--fg)}
+.last span{display:flex;align-items:center;gap:6px;font-weight:600}
+.last small{font-size:1.0625rem;font-weight:500;color:var(--dim)}
+.last em{font-style:normal;padding:4px 8px;border:2px solid var(--line);border-radius:14px}
+.last .in em{background:var(--tuned);border-color:var(--tuned);color:var(--on)}
+</style>
+</head>
+<body>
+<script type="module">
+import { createScreen } from '../js/ui/screen.js';
+import { asLowA } from '../js/engine/scale.js';
+
+const view = new URLSearchParams(location.search).get('v') ?? 'chanter';
+const page = new DOMParser().parseFromString(await (await fetch('../index.html')).text(), 'text/html');
+document.body.append(...page.body.children);
+await Promise.all([500, 600, 700].map((w) => document.fonts.load(`${w} 20px "Barlow Condensed"`)));
+const $ = (id) => document.getElementById(id);
+
+const lowA = view === 'lowA' ? 480 : 484, tolerance = 5;
+const drone = view === 'tenor';
+const usual = { lowG: 3, lowA: 0, b: -2, c: -9, d: 2, e: 1, f: 4, highG: -3, highA: 8 };
+if (view === 'lowA') for (const id in usual) usual[id] += 14;
+const played = { get: (id) => ({ cents: usual[id], spread: 3, count: 200 }) };
+
+$('main').classList.remove('idle');
+$('mode').firstChild.textContent = 'Automatic';
+$('lowA').lastChild.textContent = lowA;
+$('lock').lastChild.textContent = 'Lock';
+$('message').hidden = true;
+
+if (view !== 'now') {
+  document.documentElement.classList.add('new');
+  const cell = (name, cents, now) => {
+    const word = Math.abs(cents) <= tolerance ? '' : cents < 0 ? 'Flat' : 'Sharp';
+    return `<div class="${now ? 'now' : ''} ${word ? 'out' : 'in'}"><b>${name}</b><span><small>${word}</small><em class="num">${asLowA(cents, lowA).toFixed(1)}</em></span></div>`;
+  };
+  const row = Object.assign(document.createElement('div'), { className: 'last' });
+  row.innerHTML = cell('Tenor', 0.7, drone) + cell('Bass', -12, false);
+  document.querySelector('.btns').before(row);
+}
+
+const screen = createScreen();
+let t = 100;
+const play = (noteId, seconds, cents) => {
+  for (const end = t + seconds; t < end; t += 0.02) screen.update({ noteId, cents: cents(t), steady: 3 }, t);
+};
+if (drone) play('tenor', 9, (at) => 1 - 22 * Math.exp(-(at - 100) / 2.2) + Math.sin(at * 3) * 0.5);
+else for (const id of ['lowA', 'c', 'e', 'f', 'e', 'd', 'c']) play(id, 0.4, () => usual[id]);
+const look = () => screen.render(t, { drone, lowA, tolerance, showCents: false, held: false, status: '', played });
+for (let i = 0; i < 80; i++) look();
+screen.level(-20, 'ok');
+
+if (view === 'lowA') {
+  $('title').textContent = 'Low A';
+  $('body').innerHTML = `<p class="p">Pipe chanter</p>
+    <div class="step"><button>\u2212</button><input class="num" id="aOut" value="480" readonly><button>+</button></div>
+    <div class="seg quick">${[466, 470, 480, 484].map((x) => `<button aria-checked="${x === 480}">${x}</button>`).join('')}</div>
+    <p class="p">Every note and drone is tuned to this number. 466 is concert B flat. Hold + or \u2212 to jump by 5.</p>
+    <button class="wide" id="use">Use 484, from your playing</button>
+    <button class="wide quiet" id="listen">Set from my low A</button>`;
+  $('sheet').style.visibility = 'visible';
+  $('scrim').style.opacity = 0.5;
+}
+document.documentElement.dataset.ready = '';
+</script>
+</body>
+</html>

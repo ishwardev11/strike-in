@@ -32,6 +32,9 @@ Offline tuner for the Great Highland bagpipe. Plain HTML, CSS and JavaScript, no
   except low A can be moved by up to 40 cents. Each chanter keeps its own scale.
 - Beside each note is its usual (middle) reading over its last 10 seconds or so of playing, not the last moment heard. A note
   held for a second well outside its old range is taken as moved, and its older readings are dropped.
+- Automatic keeps the last tenor and bass readings under the panel. A drone must be held for 1.5 seconds to be kept, because
+  ornaments can pass for a tenor. It can't know which tenor it heard, so it keeps the latest one.
+- The Low A screen offers the low A you have been playing, once there are about three steady seconds of it.
 - While a tune is played, the panel shows its last seven notes as level bars, each at its middle reading. A note held for
   1.5 seconds, or played on its own, is drawn as a moving line instead, because it is probably being tuned.
 - "All drones" hears the bass and both tenors separately while they sound together, with or without the chanter. It
