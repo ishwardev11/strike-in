@@ -103,7 +103,7 @@ button:disabled{opacity:.6}
 .grab::before{content:"";grid-column:1/-1;justify-self:center;width:40px;height:5px;border-radius:3px;background:var(--dim)}
 h2{font-size:1.75rem;letter-spacing:-.01em;line-height:1.2}
 .grab button{padding:0 4px;min-width:56px;text-align:right;font-weight:700}
-.body{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px var(--spare)}
+.body{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px max(var(--spare),24px)}
 .item{width:100%;min-height:50px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;font-size:1.3125rem;border-bottom:1px solid var(--line)}
 .item:active{transform:none}
 .item[aria-pressed=true],.item[aria-checked=true]{font-weight:700}

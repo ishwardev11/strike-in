@@ -3,9 +3,9 @@
 // Every file is checked against its fingerprint before it is kept, so the phone never
 // holds a mixture of two versions. `npm run stamp` rewrites the list below.
 /* files */
-const VERSION = 'da5d9ab';
+const VERSION = '185ebe7';
 const FILES = {
-  "app.css": "sha256-DVUT43TK9P3Kvx40MPG3dbbh11Z4z2fH39DQ6bFbU/M=",
+  "app.css": "sha256-lbRlKVdxo10i42P5r7l9dkRyIhyaAjP/N9v31K+AzlE=",
   "app.webmanifest": "sha256-VWxGiSOLQN1F8skJsma+/xsSUW2lIXevB34+UqZty3o=",
   "fonts/barlow-condensed-500.woff2": "sha256-Rg8UHsj2yaFRa/0r2f5xZWJG16nQSglV+vUxWNiXDEw=",
   "fonts/barlow-condensed-600.woff2": "sha256-IVqTxpb0QgNKRvuzgpWPdT/aYOMEkGg67qayNfy7K2Y=",
